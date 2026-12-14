@@ -1,0 +1,47 @@
+/* 流用元: oulipo-s-7@b2c3771 web/src/styles/tokens.css */
+/* 色・間隔などの変数。色はここの変数だけを使う(開発ガイドライン「アクセシビリティ」)。
+   文字と背景のコントラストは 4.5:1 以上にする(組み合わせは tests/unit/styles/contrast.test.ts で確かめる)。
+   見た目はプロダクト要求定義書「画面の見た目」: 暗い帯と、縦書きの見出しの付いた色の面 */
+:root {
+  --color-text: #1a1a1a;
+  --color-background: #ffffff;
+  --color-ground: #efe8ef;
+  --color-error: #8c1d18;
+  --color-error-surface: #fdecea;
+  --color-notice-surface: #ffffff;
+
+  /* 見出しの帯。ツールチップにも使う */
+  --color-band: #4f4746;
+  --color-on-band: #ffffff;
+
+  /* 面の色と、その上の見出し・補足の文字の色 */
+  --color-panel-input: #c9b3ec;
+  --color-panel-input-label: #4b2f7f;
+  --color-panel-original: #e8c46e;
+  --color-panel-original-label: #5c430c;
+  --color-panel-replaced: #b5d27a;
+  --color-panel-replaced-label: #344a0e;
+  --color-panel-plain: #ffffff;
+  --color-panel-plain-label: #4f4746;
+
+  /* 変換のボタン・フォーカスの枠 */
+  --color-primary: #1a1a1a;
+  --color-on-primary: #ffffff;
+  --color-disabled: #6b6b6b;
+  --color-focus: #1a1a1a;
+  --color-focus-on-band: #ffffff;
+
+  /* 置き換えた語の地(変換後の面の上で、文字色 --color-text とのコントラスト 4.5:1 以上) */
+  --color-replaced: #ffffff;
+  --color-climbed: #ffe7c2;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 1rem;
+  --space-4: 2rem;
+
+  --font-body: system-ui, 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+  --focus-ring-width: 2px;
+  --touch-target: 24px;
+  --content-width: 72rem;
+}

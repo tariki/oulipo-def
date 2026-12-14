@@ -7,9 +7,10 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 sudo apt-get update
 sudo apt-get install -y --no-install-recommends shellcheck
 
-# 依存関係の定義ファイルがあるときだけインストールする(技術スタック確定前でも失敗しないように)
+# 依存関係の定義ファイルがあるときだけインストールする(server/ と web/ のどちらかが無い状態でも
+# 失敗しないように。docs/repository-structure.md「.devcontainer/」)
 if [ -f "$ROOT/server/pyproject.toml" ]; then
-  uv sync --directory "$ROOT/server"
+  uv sync --locked --directory "$ROOT/server"
 fi
 if [ -f "$ROOT/web/package-lock.json" ]; then
   npm ci --prefix "$ROOT/web"

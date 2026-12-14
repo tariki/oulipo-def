@@ -1,0 +1,25 @@
+/* 流用元: oulipo-s-7@b2c3771 web/src/styles/global.css */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* 見出しの帯を画面の端まで出すため、body に余白を付けない(中身は各ページの入れ物で中央に寄せる) */
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  line-height: 1.7;
+  color: var(--color-text);
+  background: var(--color-ground);
+}
+
+a {
+  color: var(--color-text);
+}
+
+/* フォーカスは2px以上の枠で見えるようにする */
+:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: 2px;
+}

@@ -4,6 +4,7 @@
 > S+7メーカー(https://github.com/tariki/oulipo-s-7。以下「S+7」)と同じ構造にし、パッケージ名などを置き換える(`docs/architecture.md`「名前の対応」)。1つのリポジトリに、サーバー(Python)、辞書ビルダー(Python)、画面(TypeScript)を置く。S+7と同じ部分も、この文書だけで分かるように省略せずに書く。S+7と同じものには「(S+7と同じ)」と添える。
 > 2026-12-13: リポジトリ構造定義書のレビュー(3.5/5)を反映。辞書ビルダーと共有するモジュールの定義、組み立て専用のモジュール(`composition.py`)、辞書のバージョンを上げる条件の一覧(この文書を正にする)、S+7からの流用の表、import-linterの契約、ワークフローの対象、`.gitignore`(実ファイルに合わせた)、画面の構成の漏れを直した。
 > 2026-12-13: S+7と同じ部分を省略せずに書くように改めた(画面の `api/`・`about/` など、`licenses/`、`scripts/` の一覧と実行の決まり、`deploy/` と `.github/`、Dockerfileのステージ、設定ファイル、命名規則、循環依存、`.devcontainer/`、`.gitignore`、`.dockerignore`、ツールの除外)。
+> 2026-12-14: 開発環境とCIの土台の実装に合わせた(`server/tests/scripts/`、`tools/analysis/.gitkeep`、import-linterの契約を足す時期)。
 
 ## プロジェクト構造
 
@@ -238,6 +239,7 @@ server/tests/
 │   ├── deflit/
 │   └── deflitbuilder/
 ├── sudachi/                       # 本物のSudachiを使うテスト(活用表、Formの判定、語の抽出の品詞)
+├── scripts/                       # scripts/ のスクリプトのテスト(check-dictionary-version.sh を一時的なGitのリポジトリで動かす)
 ├── integration/
 │   ├── api/                       # TestClientでのAPIのテスト
 │   └── builder/                   # 小さなwnjpn.dbでの辞書ビルダーのテスト
@@ -406,6 +408,7 @@ S+7と同じものを置き、中で使う名前(パッケージ名、辞書の�
 ### tools/analysis/ (計測スクリプト)
 
 - architecture.mdの「設計前の検証結果」を本物の処理で測り直すスクリプトを置く(試作のスクリプトは残していない)
+- スクリプトを置くまでは `.gitkeep` だけを置く(`scripts/check.sh` の `ruff check ../tools/analysis` が、ディレクトリが無いと失敗するため)
 - 置く予定: `measure_stage_growth.py`(段ごとの文字数と処理時間、レスポンスの大きさ)、`measure_inflection.py`(品詞ごとの活用の合わせ損ない率と理由の内訳)、`measure_sense_frequency.py`(品詞ごとの語義頻度の有効性)
 - 実行時のサーバー・辞書ビルダーからは参照しない。`uv run --directory server python ../tools/analysis/[スクリプト名].py` で実行する
 - ファイル名はsnake_case(S+7と同じ)
@@ -605,7 +608,7 @@ repositories/  adapters/tokenizer.py(インターフェース)
 - `adapters/sudachi_tokenizer.py` を取り込んでよいのは `app.py`・`composition.py` と `deflitbuilder` だけ
 - `deflitbuilder` → `deflit` はよい(範囲は「server/src/deflitbuilder/」の表)が、`deflit` → `deflitbuilder` は禁止
 
-**CIでの確認**: import-linterの次の契約で機械的に確かめる(`server/pyproject.toml` の `[tool.importlinter]`。S+7と同じ形に、共有するモジュールと `composition.py` の契約を加える)。
+**CIでの確認**: import-linterの次の契約で機械的に確かめる(`server/pyproject.toml` の `[tool.importlinter]`。S+7と同じ形に、共有するモジュールと `composition.py` の契約を加える)。import-linterは契約で名指ししたモジュールが無いとエラーにするため、まだ無いモジュールを名指しする契約・項目は、そのモジュールを作る作業で足す(足していない契約は `pyproject.toml` のコメントに番号を書く)。
 
 | # | 種類 | 内容 |
 |---|------|------|
