@@ -1,0 +1,51 @@
+# Temporary files
+tmp/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Logs
+logs/
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Steering files (task management - temporary)
+.steering/*
+!.steering/.gitkeep
+
+.claude/settings.local.json
+
+# Python
+.venv/
+__pycache__/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Node.js
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+
+# 辞書データ(大きいため。報告とsha256はGit管理する)
+data/source/*
+data/build/*
+!data/source/.gitkeep
+!data/build/.gitkeep

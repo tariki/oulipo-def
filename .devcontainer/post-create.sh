@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Dev Containerを作ったときに1回だけ実行する
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+
+sudo apt-get update
+sudo apt-get install -y --no-install-recommends shellcheck
+
+# 依存関係の定義ファイルがあるときだけインストールする(技術スタック確定前でも失敗しないように)
+if [ -f "$ROOT/server/pyproject.toml" ]; then
+  uv sync --directory "$ROOT/server"
+fi
+if [ -f "$ROOT/web/package-lock.json" ]; then
+  npm ci --prefix "$ROOT/web"
+  # E2Eの設定を入れるまでは e2e:install が無いため、あるときだけ実行する
+  npm run e2e:install --prefix "$ROOT/web" --if-present
+fi
