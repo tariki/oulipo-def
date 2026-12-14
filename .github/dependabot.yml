@@ -1,0 +1,75 @@
+# 流用元: oulipo-s-7@b2c3771 .github/dependabot.yml
+# 依存関係の更新(docs/development-guidelines.md「依存関係の更新」)。週1回、groups でまとめる。
+# groups は minor・patch だけをまとめる。メジャーバージョンの更新はグループから外れ、
+# 1つずつ別のプルリクエストになる(React・Vite・FastAPI・Pydantic などを個別に判断するため)。
+# プルリクエストのタイトルは pr-title.yml の形式の検査(<type>: <件名>)に合わせ、commit-message で
+# build(依存関係)・ci(GitHub Actions)を付ける。scope の deps は使わない。
+# cooldown で、公開から14日たった版だけを提案させる(公開直後の不具合や取り下げを避けるため)。
+# セキュリティの更新は cooldown の対象外で、すぐにプルリクエストが来る。
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /server
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    commit-message:
+      prefix: build
+    ignore:
+      # 変換結果が変わるため、辞書のバージョンを上げる手順で手動で更新する
+      - dependency-name: sudachipy
+      - dependency-name: sudachidict-core
+    groups:
+      runtime:
+        dependency-type: production
+        update-types: [minor, patch]
+      dev:
+        dependency-type: development
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    commit-message:
+      prefix: build
+    ignore:
+      # 上げないと決めたもの(docs/architecture.md「テクノロジースタック」)。
+      # TypeScript は typescript-eslint の対応範囲(6.1未満)、ESLint は eslint-plugin-react・jsx-a11y の対応待ち
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      - dependency-name: eslint
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@eslint/js"
+        update-types: ["version-update:semver-major"]
+      # 型定義は実行する Node.js(.devcontainer/devcontainer.json・ci.yml の 24)に合わせる。
+      # Node.js を上げるときに一緒に手動で上げる
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+    groups:
+      runtime:
+        dependency-type: production
+        update-types: [minor, patch]
+      dev:
+        dependency-type: development
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    commit-message:
+      prefix: ci
+    groups:
+      # メジャーバージョンの更新はグループから外し、1つずつ判断する(uv・npm と同じ)
+      actions:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  # Dockerfile のベースイメージ(package-ecosystem: docker)は、Dockerfile を作る作業で足す
+  # (対象のファイルが無いと Dependabot が失敗するため)
