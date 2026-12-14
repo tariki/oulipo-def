@@ -6,6 +6,7 @@
 > 2026-12-13: S+7と同じ部分を省略せずに書くように改めた(画面の `api/`・`about/` など、`licenses/`、`scripts/` の一覧と実行の決まり、`deploy/` と `.github/`、Dockerfileのステージ、設定ファイル、命名規則、循環依存、`.devcontainer/`、`.gitignore`、`.dockerignore`、ツールの除外)。
 > 2026-12-14: 開発環境とCIの土台の実装に合わせた(`server/tests/scripts/`、`tools/analysis/.gitkeep`、import-linterの契約を足す時期)。
 > 2026-12-14: ドメインの型とSudachiのアダプタの実装に合わせ、契約 #2 に `deflit.domain`・`deflit.adapters.tokenizer` と `sudachipy` を加えた。
+> 2026-12-14: 語の抽出の実装に合わせ、`tests/fixtures/lemma_index.py` と契約 #5 の今の範囲を書いた。
 
 ## プロジェクト構造
 
@@ -233,6 +234,7 @@ server/tests/
 ├── conftest.py                    # 共通のフィクスチャ(wnjpn_sample.sqlから小さな変換用辞書をセッションごとに1回ビルドする)と、スナップショットの更新のオプション --update-snapshots(pytest_addoption)
 ├── fixtures/
 │   ├── fake_tokenizer.py          # 決まった形態素を返す偽物のTokenizer
+│   ├── lemma_index.py             # 表記と品詞の一覧から作るLemmaIndex(語の抽出のテスト用)
 │   ├── lexicon.py                 # 小さな辞書を使うテストのための定数(見出し語・概念IDの名前。wnjpn_sample.sqlの中身と対応させる)
 │   ├── sample_wordnet.py          # wnjpn_sample.sqlからSQLiteのファイルを作る関数(S+7と同じ)
 │   └── wnjpn_sample.sql           # 小さなwnjpn.db(数十語。名詞・動詞・形容詞)。ユニット・統合テストの辞書はすべてここから作る
@@ -617,7 +619,7 @@ repositories/  adapters/tokenizer.py(インターフェース)
 | 2 | forbidden | `deflit.api`・`deflit.services`・`deflit.repositories`・`deflit.domain`・`deflit.adapters.tokenizer` から `deflit.adapters.sudachi_tokenizer` と `sudachipy` を取り込まない(Sudachiを直接使えるのは `sudachi_tokenizer.py` だけ。S+7と同じ) |
 | 3 | forbidden | `deflit.services`・`deflit.repositories`・`deflit.adapters`・`deflit.domain` から `deflit.config`・`deflit.logging_config`・`fastapi`・`starlette` を取り込まない |
 | 4 | forbidden | `deflit` のどのモジュールからも `deflitbuilder` を取り込まない |
-| 5 | forbidden | 辞書ビルダーと共有するモジュールから `deflit.repositories.dictionary_repository`・`deflit.services.conjugation_table`・`deflit.services.inflector`・`deflit.services.stage_expander` などの共有しないモジュールを取り込まない |
+| 5 | forbidden | 辞書ビルダーと共有するモジュールから `deflit.repositories.dictionary_repository`・`deflit.services.conjugation_table`・`deflit.services.inflector`・`deflit.services.stage_expander` などの共有しないモジュールを取り込まない。`deflit.api`・`deflit.adapters.sudachi_tokenizer` も取り込まない(語の抽出の作業で、`deflit.repositories` 全体を対象に置いた。`dictionary_schema.py` を作るときに、共有しないモジュールだけの指定に直す) |
 | 6 | forbidden | `deflitbuilder` から `deflit.api`・`deflit.app`・`deflit.config` を取り込まない |
 | 7 | forbidden | `deflitbuilder` の `quality_report` 以外から `deflit.composition` を取り込まない |
 | 8 | forbidden | `deflit.api` から `deflit.composition` を取り込まない |

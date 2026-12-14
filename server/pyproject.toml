@@ -122,7 +122,7 @@ skip_empty = true
 # import-linter は、契約で名指ししたモジュールが無いとエラーにする。まだ無いモジュール
 # (deflit.config・deflit.logging_config・deflit.app・deflit.composition・
 # 共有するモジュールなど)を名指しする契約・項目は、
-# そのモジュールを作る作業で足す(#5・#7・#8・#9 と、#3・#6 の残り)。
+# そのモジュールを作る作業で足す(#7・#8・#9 と、#3・#5・#6 の残り)。
 # forbidden 契約は直接の取り込みだけを禁止する(allow_indirect_imports)。既定のままだと、
 # api → services → repositories のような設計どおりの経路まで違反になるため。
 # 層をまたぐ間接的な依存は layers 契約で確かめる。
@@ -168,6 +168,21 @@ type = "forbidden"
 allow_indirect_imports = true
 source_modules = ["deflit"]
 forbidden_modules = ["deflitbuilder"]
+
+[[tool.importlinter.contracts]]
+name = "#5 辞書ビルダーと共有するモジュールは、共有しないモジュールを使わない"
+type = "forbidden"
+allow_indirect_imports = true
+# docs/repository-structure.md「辞書ビルダーと共有するモジュール」。共有しない services/ の
+# モジュール(conjugation_table・inflector・stage_expander など)は、作る作業でここに足す
+source_modules = [
+  "deflit.services.word_extractor",
+  "deflit.services.noun_matcher",
+  "deflit.services.formal_nouns",
+  "deflit.services.form_classifier",
+  "deflit.services.sudachi_names",
+]
+forbidden_modules = ["deflit.api", "deflit.repositories", "deflit.adapters.sudachi_tokenizer"]
 
 [[tool.importlinter.contracts]]
 name = "#6 辞書ビルダーは api を使わない"
