@@ -8,6 +8,7 @@
 > 2026-12-12: PRDのレビューの中・低優先度の指摘に合わせ、語義の一覧を `POST /api/v1/senses`(見出し語を本文で送る)にし、語義の一覧の利用制限の枠(60回/分)、段の切り替えの測り方、拡大表示、`transform` イベントの数え方を追記した。
 > 2026-12-12: PRDのレビューを受けた改訂に合わせ、`WordSegment.representativeLemma`、`TransformEvent.inflectableCount`、`ConjClass` の値、サ変動詞で動詞の語義が無い場合の扱い(`not_in_dictionary`)、本文の上限(1MB)、生成した文字数の数え方、置き換える語が無い場合の表示を更新した。
 > 活用の合わせ方は、2026-12-12にSudachiPy(SudachiDict core)と日本語WordNet 1.1で試作し、S+7の標準の文章3本で確かめた結果をもとにしている(「アルゴリズム設計」の各節の「試作での確認」)。
+> 2026-12-14: 本物のSudachiで、濁った「だ」(「読んだ」の「だ」)の辞書形が「た」ではなく「だ」であることを確かめた。`MorphInfo.dictionary_form` の説明、付け替えた「だ」の `morph`、形状詞の後ろの助動詞「だ」の見分け方(活用型 `助動詞-ダ` で見る)を直した。形状詞の後ろの「に」の活用形 `連用形-ニ` を「Sudachiの名前との対応」の表に足した。`DictionaryMeta.lemma_count_by_pos` の型を `Mapping` にした
 
 ## S+7から引き継ぐ仕様
 
@@ -164,11 +165,11 @@ ConjClass = Literal[
 @dataclass(frozen=True)
 class MorphInfo:
     pos1: str                       # Sudachiの品詞の大分類(例: "助動詞"、"助詞"、"名詞")
-    dictionary_form: str            # Sudachiの辞書形(例: "た"、"れる")。濁った「だ」(「読んだ」)も辞書形は「た」で、判定詞の「だ」(辞書形「だ」)と区別できる
+    dictionary_form: str            # Sudachiの辞書形(例: "た"、"れる")。濁った「だ」(「読んだ」)の辞書形は「だ」で、判定詞の「だ」と同じになる。両者は conj_type(「助動詞-タ」と「助動詞-ダ」)で区別する(2026-12-14に本物のSudachiで確認)
     conj_type: str                  # Sudachiの活用型(例: "助動詞-タ"、"下一段-サ行")。活用しない語は "*"
 ```
 
-- 付け替えた語(「4. 活用の合わせ」ステップ4)と補った「だ」のTokenの `morph` は、その語をSudachiで解析したときと同じ値にする(例: 付け替えた「だ」は `pos1 = "助動詞"`、`dictionary_form = "た"`、`conj_type = "助動詞-タ"`)
+- 付け替えた語(「4. 活用の合わせ」ステップ4)と補った「だ」のTokenの `morph` は、その語をSudachiで解析したときと同じ値にする(例: 付け替えた「だ」は `pos1 = "助動詞"`、`dictionary_form = "だ"`、`conj_type = "助動詞-タ"`)
 
 - テキストのTokenは形態素1つに当たる(後ろの語を見るため、まとめない)。レスポンスでは、同じ由来のテキストのTokenをつなげて1つの区切りにする(「6. 段の展開」)
 
@@ -220,7 +221,7 @@ class DictionaryMeta:
     built_at: str               # 辞書のバージョンを決めた日(ISO 8601。例: "2026-12-20")。ビルドの決定性のため実行時刻は使わない(S+7と同じ)
     format_version: int         # body・endingのJSONの形式の版(最初は1)
     lemma_count: int            # 見出し語の数
-    lemma_count_by_pos: dict[WordPos, int]
+    lemma_count_by_pos: Mapping[WordPos, int]
     synset_count: int
 ```
 
@@ -902,7 +903,7 @@ def merge_longest(run: list[Morpheme], index: LemmaIndex) -> list[Noun | Morphem
 |--------|------|
 | 形容詞(非自立可能を除く) | 形容詞の候補。辞書形で品詞 `a` の見出し語と照合する |
 | 形容詞,非自立可能(「美しくない」の「ない」など) | テキスト |
-| 形状詞(助動詞語幹を除く) + 直後の助動詞「だ」(「だ」「な」「に」「で」「だっ」「なら」など、`dictionary_form` が「だ」のもの) | 形容詞の候補。形状詞と助動詞を1つの語にし、助動詞を `WordInfo.copula` に持つ。形状詞の表記で品詞 `a` の見出し語と照合する |
+| 形状詞(助動詞語幹を除く) + 直後の助動詞「だ」(「だ」「な」「に」「で」「だっ」「なら」など、活用型(`conj_type`)が `助動詞-ダ` のもの。辞書形は濁った「だ」(「読んだ」の「だ」)も「だ」になるため使わない) | 形容詞の候補。形状詞と助動詞を1つの語にし、助動詞を `WordInfo.copula` に持つ。形状詞の表記で品詞 `a` の見出し語と照合する |
 | 形状詞,助動詞語幹(「よう」「そう」) | テキスト |
 | 直後に「だ」が続かない形状詞(「立派さ」「立派です」など) | テキスト |
 
@@ -1001,6 +1002,7 @@ S+7の「語義の選択」と同じ規則で順位を付ける。
 | `連用形-一般` | 動詞は `continuative` か `te_ta`。形容詞は `adverbial`・`adj_te`・`adj_negative`。形状詞の `copula`(「で」)も同じ |
 | `連用形-イ音便`・`連用形-促音便`・`連用形-撥音便` | `te_ta`(撥音便とガ行のイ音便は、後ろの「た」「て」が濁る) |
 | `未然形-一般`・`未然形-サ`・`未然形-セ` | `negative` か `passive_causative`(直後で決める) |
+| `連用形-ニ` | `adverbial`(形状詞の `copula` の「に」。「立派に」) |
 | `仮定形-一般` | `conditional` |
 | `意志推量形` | `volitional` |
 | 上記以外(`命令形`、`語幹-一般`、`連用形-ウ音便` など) | `unsupported` |

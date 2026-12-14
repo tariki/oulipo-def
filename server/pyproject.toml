@@ -121,8 +121,8 @@ skip_empty = true
 # 契約名の先頭の番号は、docs/repository-structure.md の契約の表の番号。
 # import-linter は、契約で名指ししたモジュールが無いとエラーにする。まだ無いモジュール
 # (deflit.config・deflit.logging_config・deflit.app・deflit.composition・
-# deflit.adapters.sudachi_tokenizer・共有するモジュールなど)を名指しする契約・項目は、
-# そのモジュールを作る作業で足す(#2・#5・#7・#8・#9 と、#3・#6 の残り)。
+# 共有するモジュールなど)を名指しする契約・項目は、
+# そのモジュールを作る作業で足す(#5・#7・#8・#9 と、#3・#6 の残り)。
 # forbidden 契約は直接の取り込みだけを禁止する(allow_indirect_imports)。既定のままだと、
 # api → services → repositories のような設計どおりの経路まで違反になるため。
 # 層をまたぐ間接的な依存は layers 契約で確かめる。
@@ -140,6 +140,20 @@ layers = [
   "deflit.repositories | deflit.adapters",
   "deflit.domain",
 ]
+
+[[tool.importlinter.contracts]]
+name = "#2 Sudachi を直接使ってよいのは adapters.sudachi_tokenizer だけ"
+type = "forbidden"
+allow_indirect_imports = true
+# app.py・composition.py・deflitbuilder は SudachiTokenizer を作ってよい(組み立てを行うため)
+source_modules = [
+  "deflit.api",
+  "deflit.services",
+  "deflit.repositories",
+  "deflit.domain",
+  "deflit.adapters.tokenizer",
+]
+forbidden_modules = ["deflit.adapters.sudachi_tokenizer", "sudachipy"]
 
 [[tool.importlinter.contracts]]
 name = "#3 services・repositories・adapters・domain は Webフレームワークを使わない"

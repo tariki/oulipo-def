@@ -5,6 +5,7 @@
 > 2026-12-13: リポジトリ構造定義書のレビュー(3.5/5)を反映。辞書ビルダーと共有するモジュールの定義、組み立て専用のモジュール(`composition.py`)、辞書のバージョンを上げる条件の一覧(この文書を正にする)、S+7からの流用の表、import-linterの契約、ワークフローの対象、`.gitignore`(実ファイルに合わせた)、画面の構成の漏れを直した。
 > 2026-12-13: S+7と同じ部分を省略せずに書くように改めた(画面の `api/`・`about/` など、`licenses/`、`scripts/` の一覧と実行の決まり、`deploy/` と `.github/`、Dockerfileのステージ、設定ファイル、命名規則、循環依存、`.devcontainer/`、`.gitignore`、`.dockerignore`、ツールの除外)。
 > 2026-12-14: 開発環境とCIの土台の実装に合わせた(`server/tests/scripts/`、`tools/analysis/.gitkeep`、import-linterの契約を足す時期)。
+> 2026-12-14: ドメインの型とSudachiのアダプタの実装に合わせ、契約 #2 に `deflit.domain`・`deflit.adapters.tokenizer` と `sudachipy` を加えた。
 
 ## プロジェクト構造
 
@@ -613,7 +614,7 @@ repositories/  adapters/tokenizer.py(インターフェース)
 | # | 種類 | 内容 |
 |---|------|------|
 | 1 | layers | `deflit.api` → `deflit.services` → `deflit.repositories` → `deflit.domain` の順(`deflit.adapters` は `deflit.services` の下、`deflit.domain` の上) |
-| 2 | forbidden | `deflit.api`・`deflit.services`・`deflit.repositories` から `deflit.adapters.sudachi_tokenizer` を取り込まない |
+| 2 | forbidden | `deflit.api`・`deflit.services`・`deflit.repositories`・`deflit.domain`・`deflit.adapters.tokenizer` から `deflit.adapters.sudachi_tokenizer` と `sudachipy` を取り込まない(Sudachiを直接使えるのは `sudachi_tokenizer.py` だけ。S+7と同じ) |
 | 3 | forbidden | `deflit.services`・`deflit.repositories`・`deflit.adapters`・`deflit.domain` から `deflit.config`・`deflit.logging_config`・`fastapi`・`starlette` を取り込まない |
 | 4 | forbidden | `deflit` のどのモジュールからも `deflitbuilder` を取り込まない |
 | 5 | forbidden | 辞書ビルダーと共有するモジュールから `deflit.repositories.dictionary_repository`・`deflit.services.conjugation_table`・`deflit.services.inflector`・`deflit.services.stage_expander` などの共有しないモジュールを取り込まない |
