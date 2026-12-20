@@ -1,0 +1,59 @@
+/* 流用元: oulipo-s-7@b2c3771 web/src/components/Controls.module.css */
+/* 入力の面の上の部品。地は白、枠は面の見出しの色(--panel-label は Panel が決める) */
+.depthField {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: bold;
+}
+
+.depthInput {
+  width: 5em;
+  min-height: 44px;
+  padding: var(--space-1) var(--space-2);
+  font: inherit;
+  font-weight: normal;
+  background: var(--color-background);
+  border: 1px solid var(--panel-label, var(--color-text));
+}
+
+.error {
+  color: var(--color-error);
+}
+
+.button {
+  min-height: 48px;
+  padding: var(--space-2) var(--space-4);
+  font: inherit;
+  font-size: 1.05em;
+  font-weight: bold;
+  letter-spacing: 0.05em;
+  color: var(--color-on-primary);
+  background: var(--color-primary);
+  border: none;
+  cursor: pointer;
+}
+
+.button:disabled,
+.button[aria-disabled='true'] {
+  background: var(--color-disabled);
+  cursor: not-allowed;
+}
+
+.copy {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.secondaryButton {
+  min-height: 44px;
+  padding: var(--space-1) var(--space-3);
+  font: inherit;
+  font-weight: bold;
+  color: var(--color-on-primary);
+  background: var(--color-primary);
+  border: none;
+  cursor: pointer;
+}

@@ -1,0 +1,84 @@
+/* 流用元: oulipo-s-7@b2c3771 web/src/components/ResultView.module.css */
+/* スマートフォン: 表示中の段を先に(上に)表示する */
+.result,
+.stale {
+  /* ツールチップの位置の基準 */
+  position: relative;
+}
+
+.panels {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* 古い結果は本文だけを薄くする(見出しは薄くしない)。薄くしても文字と面のコントラストが 4.5:1 以上に
+   なるよう 0.8 にする(tests/unit/styles/contrast.test.ts の STALE_OPACITY と同じ値) */
+.stale .text {
+  opacity: 0.8;
+}
+
+/* PC(幅768px以上): 前の段を左、表示中の段を右に並べる */
+@media (min-width: 768px) {
+  .panels {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .previous {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .current {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+.text {
+  font-size: 1.1em;
+  line-height: 2.1;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* 画面外の段落の描画を省く(content-visibility はブロック要素にだけ効く)。
+   段落の末尾の改行は pre-wrap でも余分な行にならない。空行だけの段落も1行分の高さを残す。
+   描画を省いている間の高さは、段落の文字数(--chars)から見積もる(1行約18文字。スマートフォン幅の
+   面の幅に合わせた多めの見積もり)。1行分と見積もると、スクロールで多数の段落が一度に画面に入り、
+   まとめて描画して Long Task になったため(画面の性能テストで確認)。一度描画した段落は、実際の
+   高さを覚える(auto)。
+   content-visibility は段落の外を切り取るため、最後の行の語の説明(ツールチップ)が切れないよう、
+   切り取る範囲を広げる */
+.paragraph {
+  display: block;
+  min-height: 2.1em;
+  content-visibility: auto;
+  contain-intrinsic-size: auto max(2.1em, calc(var(--chars, 0) / 18 * 2.1em));
+  overflow-clip-margin: 4em;
+}
+
+/* PC は面が広く1行の文字数が多いため、1行約30文字で見積もる */
+@media (min-width: 768px) {
+  .paragraph {
+    contain-intrinsic-size: auto max(2.1em, calc(var(--chars, 0) / 30 * 2.1em));
+  }
+}
+
+/* 語・まとまりの説明(結果に1つだけ置く。StageCompareView が位置を決める) */
+.tooltip {
+  position: absolute;
+  z-index: 1;
+  width: max-content;
+  max-width: min(16rem, 100%);
+  padding: var(--space-1) var(--space-2);
+  font-size: 0.95em;
+  line-height: 1.6;
+  color: var(--color-on-band);
+  background: var(--color-band);
+}
+
+.tooltip[hidden] {
+  display: none;
+}

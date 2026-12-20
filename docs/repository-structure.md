@@ -295,7 +295,7 @@ web/
 │   │   ├── SiteHeader.tsx、Wordmark.tsx、Panel.tsx、SkipLink.tsx、StatusBanner.tsx
 │   │   ├── TextInput.tsx、DepthInput.tsx、TransformButton.tsx、CopyButton.tsx
 │   │   ├── StageTabs.tsx、StageCompareView.tsx、ParagraphView.tsx
-│   │   ├── DefinitionChunk.tsx、WordToken.tsx、Legend.tsx
+│   │   ├── DefinitionChunk.tsx、WordToken.tsx、TokenButton.tsx(まとまりと語の共通のボタン)、Legend.tsx
 │   │   └── WordDetail.tsx、LineagePanel.tsx、SensePicker.tsx   # [P1]
 │   ├── api/
 │   │   ├── ApiClient.ts           # X-Deflit-Client: web を付ける
@@ -314,6 +314,7 @@ web/
 │       └── global.css
 └── tests/
     ├── setup.ts
+    ├── support/fakeTransform.ts   # 変換の偽物(小さな辞書の規則で段と区切りを作る)。unit と e2e の両方で使う
     ├── unit/                      # src/ と同じ構造
     └── e2e/                       # Playwright
 ```

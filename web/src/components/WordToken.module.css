@@ -1,0 +1,35 @@
+/* 流用元: oulipo-s-7@b2c3771 web/src/components/NounToken.module.css */
+/* 行の中で折り返す(定義文のまとまりは長い)。押せる大きさは、行の高さ(約2.1em)で確保する */
+.token {
+  cursor: pointer;
+}
+
+.replaced {
+  padding: 0 0.15em;
+  background: var(--color-replaced);
+  text-decoration: underline solid 3px;
+  text-underline-offset: 4px;
+}
+
+.unchanged,
+.notInDictionary {
+  text-decoration: underline dotted 2px;
+  text-underline-offset: 4px;
+}
+
+.excluded {
+  text-decoration: line-through;
+}
+
+.mark {
+  font-size: 0.75em;
+  vertical-align: super;
+}
+
+/* 対応する要素の強調表示(まとまりと元の語)。色に加えて、地と文字を反転させて示す。
+   StageCompareView が、1つの要素のクラスだけを切り替える */
+.linked,
+.linked .mark {
+  color: var(--color-on-band);
+  background: var(--color-band);
+}
