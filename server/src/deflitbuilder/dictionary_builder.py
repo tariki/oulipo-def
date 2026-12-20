@@ -5,6 +5,7 @@
 定義文を解析して body と ending に分ける。除外リストは見出し語ではなく語義の選び方に使う。
 """
 
+import hashlib
 import time
 from collections import Counter
 from collections.abc import Mapping, Sequence
@@ -30,7 +31,11 @@ class DictionaryBuilder:
     """変換用辞書を作る。"""
 
     def __init__(
-        self, tokenizer: Tokenizer, sudachidict_version: str, wordnet_license: str
+        self,
+        tokenizer: Tokenizer,
+        sudachidict_version: str,
+        wordnet_license: str,
+        sudachipy_version: str = "unknown",
     ) -> None:
         """ビルドに使う部品を受け取る。
 
@@ -38,9 +43,11 @@ class DictionaryBuilder:
             tokenizer: 定義文の解析に使う形態素解析。
             sudachidict_version: 定義文の解析に使うSudachiDict(例: "core-20261015")。
             wordnet_license: 日本語WordNetのライセンス全文(変換用辞書の meta に入れる)。
+            sudachipy_version: SudachiPy の版(ビルドの報告に書く。例: "0.7.0")。
         """
         self._tokenizer = tokenizer
         self._sudachidict_version = sudachidict_version
+        self._sudachipy_version = sudachipy_version
         self._wordnet_license = wordnet_license
 
     def build(self, wordnet_db: Path, excluded_lemmas: Path, output: Path) -> BuildReport:
@@ -86,6 +93,8 @@ class DictionaryBuilder:
             empty_definition_count=sum(not a.definition for a in analyzed.values()),
             ending_class_counts=_ending_class_counts(synsets),
             parenthetical_removed_count=sum(a.parenthetical_removed for a in analyzed.values()),
+            sudachipy_version=self._sudachipy_version,
+            wordnet_sha256=_sha256(wordnet_db),
         )
 
     def _analyze(
@@ -117,6 +126,14 @@ class DictionaryBuilder:
             lemma_count_by_pos={pos: by_pos[pos] for pos in ("a", "n", "v")},
             synset_count=synset_count,
         )
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as file:
+        for chunk in iter(lambda: file.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def _rank(

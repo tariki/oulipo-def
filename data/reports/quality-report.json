@@ -1,0 +1,186 @@
+{
+  "depth": 3,
+  "dictionary_version": "2026.12.0",
+  "texts": [
+    {
+      "by_pos": {
+        "a": {
+          "cannot_inflect_count": 10,
+          "replaced_count": 11,
+          "replaced_rate": 50.0,
+          "word_count": 22
+        },
+        "n": {
+          "cannot_inflect_count": 0,
+          "replaced_count": 137,
+          "replaced_rate": 81.55,
+          "word_count": 168
+        },
+        "v": {
+          "cannot_inflect_count": 1,
+          "replaced_count": 60,
+          "replaced_rate": 81.08,
+          "word_count": 74
+        }
+      },
+      "chars": 1995,
+      "first_stage": {
+        "cannot_inflect_count": 11,
+        "cannot_inflect_rate": 13.41,
+        "excluded_count": 0,
+        "inflectable_count": 82,
+        "replaced_count": 208,
+        "replaced_rate": 78.79,
+        "word_count": 264
+      },
+      "later_stages": [
+        {
+          "cannot_inflect_count": 26,
+          "cannot_inflect_rate": 9.22,
+          "excluded_count": 0,
+          "inflectable_count": 282,
+          "replaced_count": 809,
+          "replaced_rate": 85.25,
+          "word_count": 949
+        },
+        {
+          "cannot_inflect_count": 117,
+          "cannot_inflect_rate": 12.54,
+          "excluded_count": 0,
+          "inflectable_count": 933,
+          "replaced_count": 3034,
+          "replaced_rate": 86.39,
+          "word_count": 3512
+        }
+      ],
+      "name": "chumon",
+      "stage_chars": [
+        1995,
+        5151,
+        16984,
+        60315
+      ],
+      "truncated_depth": null
+    },
+    {
+      "by_pos": {
+        "a": {
+          "cannot_inflect_count": 7,
+          "replaced_count": 7,
+          "replaced_rate": 50.0,
+          "word_count": 14
+        },
+        "n": {
+          "cannot_inflect_count": 0,
+          "replaced_count": 197,
+          "replaced_rate": 77.56,
+          "word_count": 254
+        },
+        "v": {
+          "cannot_inflect_count": 5,
+          "replaced_count": 75,
+          "replaced_rate": 78.12,
+          "word_count": 96
+        }
+      },
+      "chars": 1952,
+      "first_stage": {
+        "cannot_inflect_count": 12,
+        "cannot_inflect_rate": 12.77,
+        "excluded_count": 0,
+        "inflectable_count": 94,
+        "replaced_count": 279,
+        "replaced_rate": 76.65,
+        "word_count": 364
+      },
+      "later_stages": [
+        {
+          "cannot_inflect_count": 45,
+          "cannot_inflect_rate": 13.85,
+          "excluded_count": 0,
+          "inflectable_count": 325,
+          "replaced_count": 1009,
+          "replaced_rate": 83.05,
+          "word_count": 1215
+        },
+        {
+          "cannot_inflect_count": 169,
+          "cannot_inflect_rate": 14.41,
+          "excluded_count": 0,
+          "inflectable_count": 1173,
+          "replaced_count": 3956,
+          "replaced_rate": 86.39,
+          "word_count": 4579
+        }
+      ],
+      "name": "rashomon",
+      "stage_chars": [
+        1952,
+        5898,
+        20912,
+        75578
+      ],
+      "truncated_depth": null
+    },
+    {
+      "by_pos": {
+        "a": {
+          "cannot_inflect_count": 8,
+          "replaced_count": 18,
+          "replaced_rate": 69.23,
+          "word_count": 26
+        },
+        "n": {
+          "cannot_inflect_count": 0,
+          "replaced_count": 169,
+          "replaced_rate": 81.25,
+          "word_count": 208
+        },
+        "v": {
+          "cannot_inflect_count": 0,
+          "replaced_count": 117,
+          "replaced_rate": 95.12,
+          "word_count": 123
+        }
+      },
+      "chars": 1969,
+      "first_stage": {
+        "cannot_inflect_count": 8,
+        "cannot_inflect_rate": 5.59,
+        "excluded_count": 0,
+        "inflectable_count": 143,
+        "replaced_count": 304,
+        "replaced_rate": 85.15,
+        "word_count": 357
+      },
+      "later_stages": [
+        {
+          "cannot_inflect_count": 38,
+          "cannot_inflect_rate": 12.71,
+          "excluded_count": 0,
+          "inflectable_count": 299,
+          "replaced_count": 914,
+          "replaced_rate": 85.82,
+          "word_count": 1065
+        },
+        {
+          "cannot_inflect_count": 131,
+          "cannot_inflect_rate": 12.97,
+          "excluded_count": 0,
+          "inflectable_count": 1010,
+          "replaced_count": 3266,
+          "replaced_rate": 86.79,
+          "word_count": 3763
+        }
+      ],
+      "name": "wagahai",
+      "stage_chars": [
+        1969,
+        5392,
+        17986,
+        63930
+      ],
+      "truncated_depth": null
+    }
+  ]
+}

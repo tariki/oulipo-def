@@ -56,6 +56,9 @@ class BuildReport:
         empty_definition_count: 括弧書きを除いて空になった定義文の数。
         ending_class_counts: 品詞ごとの、定義文の末尾の種類の数。
         parenthetical_removed_count: 末尾の括弧書きを除いた定義文の数。
+        sudachipy_version: 定義文の解析に使った SudachiPy の版(SudachiDict-core の版は
+            meta.sudachidict_version)。
+        wordnet_sha256: 元データ(wnjpn.db)のSHA-256。
     """
 
     meta: DictionaryMeta
@@ -66,6 +69,8 @@ class BuildReport:
     empty_definition_count: int
     ending_class_counts: Mapping[WordPos, Mapping[EndingClass, int]]
     parenthetical_removed_count: int
+    sudachipy_version: str
+    wordnet_sha256: str
 
 
 def summarize_senses(senses: Iterable[Sense]) -> SenseStats:

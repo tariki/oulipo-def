@@ -53,5 +53,7 @@
   "no_usable_sense_lemma_count": 0,
   "no_usable_sense_lemma_ratio": 0.0,
   "non_auto_selectable_sense_count": 2,
-  "parenthetical_removed_count": 4164
+  "parenthetical_removed_count": 4164,
+  "sudachipy_version": "0.7.0",
+  "wordnet_sha256": "a8e749c4a356bf93d0b5de505bca8b21e13746f5728f76819728e8b4c3305a12"
 }
