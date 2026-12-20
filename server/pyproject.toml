@@ -120,8 +120,8 @@ skip_empty = true
 # --- import-linter(docs/repository-structure.md「依存関係のルール」) ---
 # 契約名の先頭の番号は、docs/repository-structure.md の契約の表の番号。
 # import-linter は、契約で名指ししたモジュールが無いとエラーにする。まだ無いモジュール
-# (deflit.config・deflit.app・deflit.composition・dictionary_repository など)を名指しする契約・
-# 項目は、そのモジュールを作る作業で足す(#3・#5・#6・#7・#9 の残り)。
+# (F6・F7 の request_resolver・sense_service など)を名指しする項目は、そのモジュールを作る作業で
+# 足す(#5 の forbidden_modules)。
 # forbidden 契約は直接の取り込みだけを禁止する(allow_indirect_imports)。既定のままだと、
 # api → services → repositories のような設計どおりの経路まで違反になるため。
 # 層をまたぐ間接的な依存は layers 契約で確かめる。
@@ -159,8 +159,7 @@ name = "#3 services・repositories・adapters・domain は Webフレームワー
 type = "forbidden"
 allow_indirect_imports = true
 source_modules = ["deflit.services", "deflit.repositories", "deflit.adapters", "deflit.domain"]
-# deflit.config は作る作業で足す
-forbidden_modules = ["deflit.logging_config", "fastapi", "starlette"]
+forbidden_modules = ["deflit.config", "deflit.logging_config", "fastapi", "starlette"]
 
 [[tool.importlinter.contracts]]
 name = "#4 deflit は deflitbuilder に依存しない"
@@ -211,11 +210,11 @@ forbidden_modules = [
 ]
 
 [[tool.importlinter.contracts]]
-name = "#6 辞書ビルダーは api を使わない"
+name = "#6 辞書ビルダーは api・app・config を使わない"
 type = "forbidden"
 allow_indirect_imports = true
 source_modules = ["deflitbuilder"]
-forbidden_modules = ["deflit.api"]
+forbidden_modules = ["deflit.api", "deflit.app", "deflit.config"]
 
 [[tool.importlinter.contracts]]
 name = "#7 辞書ビルダーで組み立て(composition)を使ってよいのは品質の報告だけ"
@@ -233,13 +232,14 @@ source_modules = ["deflit.api"]
 forbidden_modules = ["deflit.composition"]
 
 [[tool.importlinter.contracts]]
-name = "#9 ログを出してよいモジュールだけが logging_config を使う(一部)"
+name = "#9 ログを出してよいモジュールだけが logging_config を使う"
 type = "forbidden"
 allow_indirect_imports = true
-# docs/development-guidelines.md「2. 入力文を残さない」の表。deflitbuilder で使ってよいのは
-# __main__・dictionary_builder・quality_report だけ。deflit.api の中の分け方(routers の events 以外
-# など)は Web API の作業で足す
+# docs/development-guidelines.md「2. 入力文を残さない」の表。deflit.api で使ってよいのは
+# middleware の request_logging・internal_error・rate_limiter と routers.events、deflitbuilder で
+# 使ってよいのは __main__・dictionary_builder・quality_report だけ。app.py は対象外(使ってよい)
 source_modules = [
+  "deflit.api",
   "deflit.services",
   "deflit.repositories",
   "deflit.adapters",
@@ -250,6 +250,10 @@ forbidden_modules = ["deflit.logging_config"]
 # 使ってよいモジュールだけを除く(新しいモジュールは、足し忘れても禁止される側になる)。
 # quality_report は作る作業で足す(import-linter は無いモジュールを名指しするとエラーにする)
 ignore_imports = [
+  "deflit.api.middleware.request_logging -> deflit.logging_config",
+  "deflit.api.middleware.internal_error -> deflit.logging_config",
+  "deflit.api.middleware.rate_limiter -> deflit.logging_config",
+  "deflit.api.routers.events -> deflit.logging_config",
   "deflitbuilder.__main__ -> deflit.logging_config",
   "deflitbuilder.dictionary_builder -> deflit.logging_config",
 ]
