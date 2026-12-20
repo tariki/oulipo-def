@@ -7,6 +7,7 @@
 > 2026-12-14: 開発環境とCIの土台の実装に合わせた(`server/tests/scripts/`、`tools/analysis/.gitkeep`、import-linterの契約を足す時期)。
 > 2026-12-14: ドメインの型とSudachiのアダプタの実装に合わせ、契約 #2 に `deflit.domain`・`deflit.adapters.tokenizer` と `sudachipy` を加えた。
 > 2026-12-14: 語の抽出の実装に合わせ、`tests/fixtures/lemma_index.py` と契約 #5 の今の範囲を書いた。
+> 2026-12-20: 辞書ビルダーの読み込み・書き出しと定義文の事前解析の実装に合わせた(契約 #5 を2つに分けた、契約 #3・#9 の `logging_config`、辞書ビルダーの依存の表のログと `__main__.py` の Sudachi、除外リストの流用の区分)。
 
 ## プロジェクト構造
 
@@ -200,13 +201,13 @@ server/src/deflitbuilder/
 
 | 辞書ビルダーのモジュール | 依存してよい `deflit` のモジュール |
 |--------------------------|-----------------------------------|
-| すべて | `deflit.domain`、`deflit.logging_config` |
+| すべて | `deflit.domain`。ログの `deflit.logging_config` は `__main__.py`・`dictionary_builder.py`・`quality_report.py` だけ(開発ガイドライン「2. 入力文を残さない」の表) |
 | `dictionary_builder.py`、`definition_analyzer.py`、`lemma_indexer.py` | 上に加えて、辞書ビルダーと共有するモジュール(`deflit.services` の6つと `deflit.repositories.dictionary_schema`)、`deflit.adapters`(`sudachi_tokenizer.py` を含む) |
 | `dictionary_writer.py` | 上に加えて、`deflit.repositories.dictionary_schema` |
 | `quality_report.py` | 上に加えて、`deflit.composition`(変換処理を動かすため。`deflit.services`・`deflit.repositories` の個々のモジュールは直接取り込まず、組み立てた `TransformService` を使う) |
 
 - 依存禁止: `deflit.api`、`deflit.app`、`deflit.config`。また **`deflit` から `deflitbuilder` への依存は禁止**
-- `__main__.py` は、コマンドの引数を読んで `dictionary_builder.py`・`quality_report.py` を呼ぶだけにする
+- `__main__.py` は、コマンドの引数を読んで `dictionary_builder.py`・`quality_report.py` を呼ぶだけにする。定義文の解析に使う `SudachiTokenizer` を作るため、`deflit.adapters`(`sudachi_tokenizer.py` を含む)も取り込んでよい
 
 ### 辞書のバージョンを上げる条件
 
@@ -623,7 +624,7 @@ repositories/  adapters/tokenizer.py(インターフェース)
 | 6 | forbidden | `deflitbuilder` から `deflit.api`・`deflit.app`・`deflit.config` を取り込まない |
 | 7 | forbidden | `deflitbuilder` の `quality_report` 以外から `deflit.composition` を取り込まない |
 | 8 | forbidden | `deflit.api` から `deflit.composition` を取り込まない |
-| 9 | forbidden | 開発ガイドライン「2. 入力文を残さない」の表のモジュール以外(`deflit.services`・`deflit.repositories`・`deflit.adapters`・`deflit.domain`・`deflit.api.routers` のうち `events` 以外など)から `deflit.logging_config` を取り込まない |
+| 9 | forbidden | 開発ガイドライン「2. 入力文を残さない」の表のモジュール以外(`deflit.services`・`deflit.repositories`・`deflit.adapters`・`deflit.domain`、`deflitbuilder` の `__main__`・`dictionary_builder`・`quality_report` 以外、`deflit.api.routers` のうち `events` 以外など)から `deflit.logging_config` を取り込まない。`pyproject.toml` では `deflitbuilder` 全体を対象にし、使ってよい3つのモジュールの取り込みだけを `ignore_imports` で除く(`quality_report` は作る作業で足す) |
 
 ### 画面の依存
 

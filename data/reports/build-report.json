@@ -1,0 +1,57 @@
+{
+  "empty_definition_count": 0,
+  "ending_class_counts": {
+    "a": {
+      "adjective": 935,
+      "copula": 454,
+      "godan": 672,
+      "ichidan": 996,
+      "kahen": 4,
+      "nominal": 1426,
+      "other": 461,
+      "past": 320,
+      "sahen": 534
+    },
+    "n": {
+      "adjective": 126,
+      "copula": 28,
+      "godan": 599,
+      "ichidan": 951,
+      "kahen": 3,
+      "nominal": 38990,
+      "other": 607,
+      "past": 1122,
+      "sahen": 271
+    },
+    "v": {
+      "adjective": 73,
+      "copula": 64,
+      "godan": 2338,
+      "ichidan": 1644,
+      "kahen": 23,
+      "nominal": 260,
+      "other": 82,
+      "past": 38,
+      "sahen": 2380
+    }
+  },
+  "excluded_list_size": 14,
+  "meta": {
+    "built_at": "2026-12-14",
+    "dictionary_version": "2026.12.0",
+    "format_version": 1,
+    "lemma_count": 89758,
+    "lemma_count_by_pos": {
+      "a": 8533,
+      "n": 65788,
+      "v": 15437
+    },
+    "sudachidict_version": "core-20261015",
+    "synset_count": 55401,
+    "wordnet_version": "wnjpn-1.1"
+  },
+  "no_usable_sense_lemma_count": 0,
+  "no_usable_sense_lemma_ratio": 0.0,
+  "non_auto_selectable_sense_count": 2,
+  "parenthetical_removed_count": 4164
+}

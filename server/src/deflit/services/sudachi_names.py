@@ -35,6 +35,9 @@ _AUXILIARY_ENDING_CLASSES: Final[Mapping[str, EndingClass]] = {
     COPULA_CONJ_TYPE: "copula",
 }
 _NOMINAL_POS1: Final = frozenset({"名詞", "形状詞"})
+_SUFFIX_POS1: Final = "接尾辞"
+# 活用しない語の活用型
+_NOT_CONJUGATED: Final = "*"
 
 # 活用形を、Formを決める材料の群に分けたもの
 FormGroup = Literal[
@@ -97,7 +100,11 @@ def ending_class_of(pos1: str, conj_type: str) -> EndingClass:
     Returns:
         EndingClass。動詞・形容詞で活用型が表に無いもの(文語など)は other。
     """
-    if pos1 in {"動詞", "形容詞"}:
+    # 接尾辞は、活用しないもの(「者」「性」「さま」)を名詞と、活用するもの(「やすい」「めく」)を
+    # 形容詞・動詞と同じに扱う(本物の定義文の末尾に約4,000件。2026-12-20に確認)
+    if pos1 == _SUFFIX_POS1 and conj_type == _NOT_CONJUGATED:
+        return "nominal"
+    if pos1 in {"動詞", "形容詞", _SUFFIX_POS1}:
         conj = conj_class_of(conj_type)
         # conj_class_of は adjectival_noun を返さない(形状詞 + 「だ」は活用型からは決まらない)。
         # EndingClass に無い値を型の上でも除くための分岐

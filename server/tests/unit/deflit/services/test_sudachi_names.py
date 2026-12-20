@@ -63,6 +63,10 @@ def test_godan_row_of(conj_type: str, expected: str | None) -> None:
         ("助動詞", "助動詞-ヌ", "other"),
         ("名詞", "*", "nominal"),
         ("形状詞", "*", "nominal"),
+        ("接尾辞", "*", "nominal"),  # 「者」「性」
+        ("接尾辞", "形容詞", "adjective"),  # 「やすい」「っぽい」
+        ("接尾辞", "五段-カ行", "godan"),  # 「めく」
+        ("接尾辞", "文語四段-カ行", "other"),
         ("助詞", "*", "other"),
     ],
 )

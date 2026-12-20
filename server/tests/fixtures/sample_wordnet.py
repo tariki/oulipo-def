@@ -1,10 +1,16 @@
 # 流用元: oulipo-s-7@b2c3771 server/tests/fixtures/sample_wordnet.py
-"""テスト用の小さな日本語WordNet(wnjpn_sample.sql)と、それに合わせた除外リスト。"""
+"""テスト用の小さな日本語WordNet(wnjpn_sample.sql)と、それに合わせた除外リスト。
+
+小さな変換用辞書そのものは conftest.py の small_dictionary(セッションごとに1回ビルドする)。
+"""
 
 import sqlite3
 from contextlib import closing
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
+
+from deflitbuilder.build_report import BuildReport
 
 SAMPLE_SQL: Final = Path(__file__).with_name("wnjpn_sample.sql")
 
@@ -18,3 +24,23 @@ def create_sample_wordnet(path: Path) -> Path:
     with closing(sqlite3.connect(path)) as connection:
         connection.executescript(SAMPLE_SQL.read_text(encoding="utf-8"))
     return path
+
+
+def write_sample_inputs(directory: Path) -> tuple[Path, Path]:
+    """小さな wnjpn.db と除外リストを directory に作り、(wnjpn.db, 除外リスト) のパスを返す。"""
+    excluded = directory / "excluded-lemmas.txt"
+    excluded.write_text(SAMPLE_EXCLUDED, encoding="utf-8")
+    return create_sample_wordnet(directory / "wnjpn.db"), excluded
+
+
+@dataclass(frozen=True, slots=True)
+class SmallDictionary:
+    """小さな変換用辞書。
+
+    Attributes:
+        path: 変換用辞書のファイル。テストで書き換えない。
+        report: そのビルドの報告。
+    """
+
+    path: Path
+    report: BuildReport
