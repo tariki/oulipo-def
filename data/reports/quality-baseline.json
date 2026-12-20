@@ -1,0 +1,16 @@
+{
+  "texts": {
+    "chumon": {
+      "replaced_rate": 78.79,
+      "cannot_inflect_rate": 13.41
+    },
+    "rashomon": {
+      "replaced_rate": 76.65,
+      "cannot_inflect_rate": 12.77
+    },
+    "wagahai": {
+      "replaced_rate": 85.15,
+      "cannot_inflect_rate": 5.59
+    }
+  }
+}
