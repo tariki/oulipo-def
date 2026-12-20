@@ -607,11 +607,18 @@ def get_meta() -> MetaResponse: ...
 ```python
 class TransformService:
     def __init__(self, extractor: WordExtractor, expander: StageExpander,
-                 dictionary_version: str, max_concurrency: int = 2) -> None: ...
+                 repository: DictionaryRepository,   # 区切りの見出し語の表記と、辞書のバージョン(2026-12-20に変更)
+                 max_concurrency: int = 2, wait_seconds: float = 10.0) -> None: ...
     def transform(self, text: str, depth: int,
                   excluded: frozenset[int] = frozenset(),       # 除外する lemma_id
                   sense_overrides: Mapping[int, str] | None = None  # lemma_id → 概念ID
                   ) -> TransformResult: ...
+    def view(self, result: TransformResult) -> TransformView: ...  # 区切りの列と firstStage(「7.」。response_builder で組み立てる)
+    # TransformView・StageView・TextSegment・WordSegment・StageCounts は services/response_builder.py と
+    # transform_service.py の dataclass(上の「APIの型」と同じ項目を snake_case で持つ)。APIの型(Pydantic)はこれから作る
+    # 同時実行のセマフォの範囲は transform だけ。view は区切りを並べ直すだけで軽いため、セマフォの外で呼んでよい
+    @property
+    def dictionary_version(self) -> str: ...
 ```
 
 - 見出し語の指定(表記と品詞)から `lemma_id` への変換と、使えない指定の振り分けはルーターの手前のサービス関数で行う(「8. 除外と語義の指定の検証」)
@@ -683,7 +690,7 @@ class StageExpander:
 #### DictionaryRepository
 
 **責務**:
-- 起動時に変換用辞書(SQLite)を一度だけ読み込み、メモリ上の辞書(dict)に展開する(S+7と同じ)。`synset.body`・`ending` をTokenの列に直す時期(読み込み時にすべて、または初めて使うとき)は、`docs/architecture.md`「コールドスタート対策」で計測して決める
+- 起動時に変換用辞書(SQLite)を一度だけ読み込み、メモリ上の辞書(dict)に展開する(S+7と同じ)。`synset.body`・`ending` は、概念を初めて引いたときにTokenの列に直して覚える(読み込み時にすべて直すと約13秒かかるため。`docs/architecture.md`「コールドスタート対策」の計測。2026-12-20に決定)
 - 実行時の検索はすべてメモリ上で行う(1回あたりO(1)。S+7と同じ)。ファイルが無ければ `FileNotFoundError`
 - **整合性の検査の分担**: 中身の検査(語義の参照先があること、すべての見出し語と概念に語義があること、語義の `rank` が見出し語ごとに0から重ならずに続くこと、`body`・`ending` の中の `lemma_id` が存在すること、JSONが形式どおりであること(値がNoneのキーを `null` で書いたもの、godan以外の `g` も不正)、`meta` の件数がテーブルと合い、ライセンス文があること)は、辞書ビルダーが書き出した後に行い、不備があればビルドを失敗させる。起動時は、`format_version`、メタ情報の項目、テーブルの件数が `meta` の値と合うことだけを確かめ、不備があれば `DictionaryIntegrityError` で起動を止める(起動を短くするため)
 
@@ -693,9 +700,10 @@ class DictionaryRepository:
     def load(cls, path: Path) -> "DictionaryRepository": ...   # 起動時に1回だけ呼ぶ
     def find_lemma(self, surface: str, pos: WordPos) -> Lemma | None: ...
     def lemma(self, lemma_id: int) -> Lemma: ...
-    def senses_of(self, lemma_id: int) -> list[Sense]: ...        # rankの順
-    def synset(self, synset_id: str) -> Synset: ...
-    def lemmas_of_synset(self, synset_id: str) -> list[Lemma]: ...  # Lemma.idの順
+    def senses_of(self, lemma_id: int) -> tuple[Sense, ...]: ...        # rankの順
+    def synset(self, synset_id: str) -> Synset: ...                    # 無い・形式に合わなければ DictionaryIntegrityError
+    def lemmas_of_synset(self, synset_id: str) -> tuple[Lemma, ...]: ...  # Lemma.idの順
+    def wordnet_license(self) -> str: ...
     def meta(self) -> DictionaryMeta: ...
 ```
 
@@ -942,7 +950,9 @@ S+7の「語義の選択」と同じ規則で順位を付ける。
 
 - 名詞の定義文は名詞で終わることが多く(例: 「…ネコ科の哺乳類」)、そのまま文に収まる
 - `ending` が動詞・形容詞の語(名詞の定義文の約5%)のとき、差し込んだ末尾の語の `form` は、元の名詞の直後の語から「4. 活用の合わせ」ステップ1の規則で決め直す(辞書形のまま入るため、多くは `terminal` か `attributive` になる)。決められなければ `unsupported` にする(次の段で `cannot_inflect` になる)。`conj`・`base` は `ending` のものを使う
+  - 辞書形の活用形の名前は、直後の語が名詞・代名詞・接尾辞なら `連体形-一般`、それ以外(段の終わりを含む)なら `終止形-一般` として `form_classifier` に渡す(2026-12-20に明記)
 - `ending` がNULLの定義文は、`body` だけを差し込む
+- 定義文が空の語義(`body` が空で `ending` がNULL。自動では選ばれず、上書き指定(F7)でだけ選ばれる)は、差し込むものが無いため置き換えず、`no_usable_sense` にする(名詞・動詞・形容詞とも。語が跡形もなく消えると、画面のハイライトと系譜で置き換え先が無くなるため。2026-12-20に追加)
 
 ### 4. 活用の合わせ(F2、Inflector)
 

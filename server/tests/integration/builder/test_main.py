@@ -45,7 +45,7 @@ def test_build_writes_dictionary_and_report(prepared: Path) -> None:
     assert (prepared / "build" / "deflit-dict.sqlite").is_file()
     text = (prepared / "reports" / "build-report.json").read_text(encoding="utf-8")
     report = json.loads(text)
-    assert report["meta"]["lemma_count"] == 20
+    assert report["meta"]["lemma_count"] == 21
     assert report["meta"]["sudachidict_version"] == "core-20261015"
     assert report["empty_definition_count"] == 1
     assert text.endswith("}\n")

@@ -39,9 +39,9 @@ def test_builds_with_fake_tokenizer(
     report = builder.build(*inputs, output)
 
     assert output.read_bytes() != b"previous"
-    assert report.meta.lemma_count == 20
+    assert report.meta.lemma_count == 21
     # 末尾の語が無い(空の)定義文は、末尾の種類に数えない
-    assert sum(sum(c.values()) for c in report.ending_class_counts.values()) == 22
+    assert sum(sum(c.values()) for c in report.ending_class_counts.values()) == 23
     assert report.empty_definition_count == 1
 
 
