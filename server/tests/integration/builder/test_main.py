@@ -15,7 +15,7 @@ import pytest
 
 from deflitbuilder.__main__ import REPO_ROOT, main
 from deflitbuilder.wordnet_reader import read_wordnet
-from fixtures.sample_wordnet import write_sample_inputs
+from fixtures.sample_wordnet import SmallDictionary, write_sample_inputs
 
 SERVER_DIR = Path(__file__).resolve().parents[3]
 
@@ -48,6 +48,8 @@ def test_build_writes_dictionary_and_report(prepared: Path) -> None:
     assert report["meta"]["lemma_count"] == 21
     assert report["meta"]["sudachidict_version"] == "core-20261015"
     assert report["empty_definition_count"] == 1
+    assert report["sudachipy_version"] == "0.7.0"
+    assert len(report["wordnet_sha256"]) == 64
     assert text.endswith("}\n")
 
 
@@ -162,3 +164,95 @@ def test_report_directory_not_writable_exits_with_1(
     assert code == 1
     assert "ビルドの報告の出力先に書けません" in capsys.readouterr().err
     assert not (prepared / "build" / "deflit-dict.sqlite").exists()
+
+
+# --- quality ---
+
+
+def _quality_args(root: Path, dictionary: Path, **overrides: Path) -> list[str]:
+    paths = {
+        "dictionary": dictionary,
+        "texts": root / "texts",
+        "output": root / "reports" / "quality-report.json",
+        "baseline": root / "reports" / "quality-baseline.json",
+    } | overrides
+    return ["quality", *(arg for name, path in paths.items() for arg in (f"--{name}", str(path)))]
+
+
+@pytest.fixture
+def texts(tmp_path: Path) -> Path:
+    directory = tmp_path / "texts"
+    directory.mkdir()
+    (directory / "a.txt").write_text("# 出典\n\n猫が走った。", encoding="utf-8")
+    return directory
+
+
+def test_quality_writes_report_without_baseline(
+    tmp_path: Path,
+    texts: Path,
+    small_dictionary: SmallDictionary,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    code = main(_quality_args(tmp_path, small_dictionary.path))
+
+    assert code == 0
+    report = json.loads((tmp_path / "reports" / "quality-report.json").read_text(encoding="utf-8"))
+    assert report["texts"][0]["first_stage"]["replaced_rate"] == 100.0
+    out = capsys.readouterr().out
+    assert "基準値が無いため、比べません" in out
+    assert "猫が走った" not in out  # 本文はログに出さない
+
+
+def test_quality_warns_about_drops_but_succeeds(
+    tmp_path: Path,
+    texts: Path,
+    small_dictionary: SmallDictionary,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    baseline = tmp_path / "reports" / "quality-baseline.json"
+    baseline.parent.mkdir()
+    baseline.write_text(
+        '{"texts": {"a": {"replaced_rate": 100.0, "cannot_inflect_rate": -10.0}}}', encoding="utf-8"
+    )
+
+    code = main(_quality_args(tmp_path, small_dictionary.path))
+
+    assert code == 0
+    out = capsys.readouterr().out
+    assert "WARNING" in out
+    assert "合わせ損ない率" in out
+
+
+@pytest.mark.usefixtures("texts")
+@pytest.mark.parametrize(
+    "case",
+    [
+        ("dictionary", "変換用辞書がありません"),
+        ("texts", "標準の文章がありません"),
+        ("baseline", "品質の基準値の形が違います"),
+        ("baseline-json", "品質の報告を作れませんでした"),
+    ],
+)
+def test_quality_failures_exit_with_1(
+    tmp_path: Path,
+    small_dictionary: SmallDictionary,
+    capsys: pytest.CaptureFixture[str],
+    case: tuple[str, str],
+) -> None:
+    change, message = case
+    dictionary = small_dictionary.path
+    overrides: dict[str, Path] = {}
+    if change == "dictionary":
+        dictionary = tmp_path / "missing.sqlite"
+    elif change == "texts":
+        overrides["texts"] = tmp_path / "empty"
+        (tmp_path / "empty").mkdir()
+    else:
+        baseline = tmp_path / "baseline.json"
+        baseline.write_text("[]" if change == "baseline" else "{", encoding="utf-8")
+        overrides["baseline"] = baseline
+
+    code = main(_quality_args(tmp_path, dictionary, **overrides))
+
+    assert code == 1
+    assert message in capsys.readouterr().err

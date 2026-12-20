@@ -89,6 +89,8 @@ def test_write_build_report_sorts_keys_and_accepts_mappings(tmp_path: Path) -> N
         empty_definition_count=0,
         ending_class_counts=MappingProxyType({"v": MappingProxyType({"ichidan": 2, "godan": 1})}),
         parenthetical_removed_count=1,
+        sudachipy_version="0.7.0",
+        wordnet_sha256="ab" * 32,
     )
     path = tmp_path / "reports" / "build-report.json"
 
@@ -127,6 +129,8 @@ def test_write_build_report_removes_temporary_on_failure(
         empty_definition_count=0,
         ending_class_counts={},
         parenthetical_removed_count=0,
+        sudachipy_version="0.7.0",
+        wordnet_sha256="ab" * 32,
     )
 
     # When / Then

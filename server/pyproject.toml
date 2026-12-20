@@ -221,10 +221,9 @@ forbidden_modules = ["deflit.api"]
 name = "#7 辞書ビルダーで組み立て(composition)を使ってよいのは品質の報告だけ"
 type = "forbidden"
 allow_indirect_imports = true
-# quality_report は作る作業で ignore_imports に足す(import-linter は無いモジュールを名指しすると
-# エラーにする)
 source_modules = ["deflitbuilder"]
 forbidden_modules = ["deflit.composition"]
+ignore_imports = ["deflitbuilder.quality_report -> deflit.composition"]
 
 [[tool.importlinter.contracts]]
 name = "#8 api は組み立て(composition)を使わない(部品は app.py から受け取る)"

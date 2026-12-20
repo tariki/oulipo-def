@@ -758,6 +758,8 @@ class QualityReporter:
 - 基準値は `data/reports/quality-baseline.json` に置き、手で更新する。更新してよい場合と手順は開発ガイドライン「品質の基準値の更新」(専用のプルリクエストでだけ更新する)
 
 - 文章ごとに、深さ1の置換率(`replaced ÷ (wordCount − excludedCount)`)、活用の合わせ損ない率(`cannot_inflect ÷ inflectableCount`)、品詞ごとの内訳、深さごとの文字数
+  - 報告の項目(2026-12-20に実装): `dictionary_version`・`depth`・`texts[]`。各文章は `name`・`chars`・`stage_chars`(深さ0〜作れた段)・`truncated_depth`・`first_stage`(`word_count`・`excluded_count`・`replaced_count`・`cannot_inflect_count`・`inflectable_count`・`replaced_rate`・`cannot_inflect_rate`)・`later_stages`(深さ1→2、2→3の同じ項目)・`by_pos`(`n`・`v`・`a` ごとの `word_count`・`replaced_count`・`cannot_inflect_count`・`replaced_rate`)
+  - 基準値の形は `{"texts": {"<名前>": {"replaced_rate": 率, "cannot_inflect_rate": 率}}}`(深さ1の2つの率)。基準値に無い文章・項目は比べない
 - 参考として、深さ1→2、2→3の置換率と合わせ損ない率も出す(基準値との比較はしない。PRDの「辞書の品質の基準」)
 - 基準値(`data/reports/quality-baseline.json`)と比べ、置換率が5ポイント以上下がった値、合わせ損ない率が5ポイント以上上がった値を警告のログで出す(失敗にはしない)
 
@@ -1769,6 +1771,7 @@ S+7の構成をもとに、このアプリの内容にする。
 
 ### スナップショットテスト
 - 標準の文章3本を深さ3で変換した結果を保存し、変更で結果が変わったら差分を確かめる(S+7と同じ仕組み。本物の辞書が必要)
+- 比べるのは `TransformService` の結果(S+7はAPIの応答。Web APIができたら、APIの応答で比べるかを決める)。期待値は、段ごとの文字数、深さ1・2の文章の各行、深さ0の語ごとの `[表記, 見出し語, 状態]`。あわせて、コミット済みの品質の報告の数が変換の結果と一致することを確かめる
 
 ### E2Eテスト
 - 文章を入力 → 変換 → 深さ1と原文の表示 → 段のタブで深さ2に切り替え → まとまりにカーソルを合わせて前の段の語が強調される → コピー

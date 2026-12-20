@@ -787,7 +787,9 @@ describe('groupChunks', () => {
 - 基準(`origin/main`)が無いときは、注意を出して検査を飛ばす
 - スクリプトの振る舞いは `server/tests/scripts/test_check_dictionary_version.py` が一時的なGitのリポジトリで確かめる
 - 条件のファイルの一覧は、スクリプトの中の配列で持つ。`docs/repository-structure.md` の表を変えたら、同じプルリクエストでこの配列も直す
-- あわせて、`build-report.json` に SudachiPy・SudachiDict-core の版と `wnjpn.db` のSHA-256を書く。`dictionary.yml` は、`version.py` が同じなのにこれらが変わっていたら失敗する(スナップショットに現れない変化を見つけるため)
+- あわせて、`build-report.json` に SudachiPy・SudachiDict-core の版と `wnjpn.db` のSHA-256を書く(`sudachipy_version`・`meta.sudachidict_version`・`wordnet_sha256`)。「`version.py` が同じなのにこれらが変わったら失敗する」は、次の2つで満たす(スナップショットに現れない変化を見つけるため。2026-12-20に実装)
+  - `check-dictionary-version.sh` が、`server/uv.lock` のSudachiの版と `data/wnjpn.db.sha256` の変更を、辞書のバージョンを上げる条件として見る
+  - `dictionary.yml` の `check-reports.sh` が、作り直した `build-report.json` がコミット済みのものと違えば失敗する(手元とCIで版が食い違った場合も見つかる)
 
 ### S+7の除外リストの取り込み
 
