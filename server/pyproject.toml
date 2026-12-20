@@ -170,11 +170,13 @@ source_modules = ["deflit"]
 forbidden_modules = ["deflitbuilder"]
 
 [[tool.importlinter.contracts]]
-name = "#5 辞書ビルダーと共有するモジュールは、共有しないモジュールを使わない"
+name = "#5 辞書ビルダーと共有するモジュールは、共有しないモジュールを使わない(services)"
 type = "forbidden"
 allow_indirect_imports = true
-# docs/repository-structure.md「辞書ビルダーと共有するモジュール」。共有しない services/ の
-# モジュール(conjugation_table・inflector・stage_expander など)は、作る作業でここに足す
+# docs/repository-structure.md「辞書ビルダーと共有するモジュール」。共有する services/ のモジュールが
+# 依存してよいのは domain・adapters.tokenizer・この一覧の中だけのため、repositories/ は全体を
+# 禁止する(dictionary_schema にも依存しない)。共有しない services/ のモジュール
+# (conjugation_table・inflector・stage_expander など)は、作る作業で forbidden_modules に足す
 source_modules = [
   "deflit.services.word_extractor",
   "deflit.services.noun_matcher",
@@ -183,6 +185,15 @@ source_modules = [
   "deflit.services.sudachi_names",
 ]
 forbidden_modules = ["deflit.api", "deflit.repositories", "deflit.adapters.sudachi_tokenizer"]
+
+[[tool.importlinter.contracts]]
+name = "#5 辞書ビルダーと共有するモジュールは、共有しないモジュールを使わない(dictionary_schema)"
+type = "forbidden"
+allow_indirect_imports = true
+# dictionary_schema が依存してよいのは domain だけ。同じ repositories/ の dictionary_repository は、
+# 作る作業で forbidden_modules に足す(import-linter は無いモジュールを名指しするとエラーにする)
+source_modules = ["deflit.repositories.dictionary_schema"]
+forbidden_modules = ["deflit.api", "deflit.services", "deflit.adapters"]
 
 [[tool.importlinter.contracts]]
 name = "#6 辞書ビルダーは api を使わない"
