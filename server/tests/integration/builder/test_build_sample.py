@@ -44,16 +44,16 @@ def test_lemmas_are_numbered_by_pos_then_surface(small_dictionary: SmallDictiona
     assert rows == sorted(rows)  # (品詞, 表記) のコードポイント順
     verbs = [surface for pos, surface in rows if pos == "v"]
     assert verbs == [
+        "完了",
         "怒る",
         "消える",
-        "終わる",
         "走る",
         "関与",
         "隠れる",
     ]  # 「消」U+6D88 <「走」U+8D70
     assert ("n", "関与") in rows
     assert ("v", "関与") in rows  # 同じ表記で品詞が違えば別の見出し語
-    assert len(rows) == 20
+    assert len(rows) == 21
 
 
 def test_senses_are_ranked_and_marked(small_dictionary: SmallDictionary) -> None:
@@ -126,8 +126,8 @@ def test_meta_and_report(small_dictionary: SmallDictionary) -> None:
     report = small_dictionary.report
 
     assert meta == report.meta
-    assert dict(meta.lemma_count_by_pos) == {"a": 4, "n": 10, "v": 6}
-    assert meta.synset_count == 23
+    assert dict(meta.lemma_count_by_pos) == {"a": 4, "n": 11, "v": 6}
+    assert meta.synset_count == 24
     assert meta.sudachidict_version == "core-test"
     assert report.excluded_list_size == 2
     assert report.non_auto_selectable_sense_count == 2
@@ -136,6 +136,6 @@ def test_meta_and_report(small_dictionary: SmallDictionary) -> None:
     assert report.parenthetical_removed_count == 2
     assert report.ending_class_counts == {
         "a": {"adjective": 1, "copula": 1, "nominal": 1, "other": 1},
-        "n": {"nominal": 10, "other": 1},
+        "n": {"godan": 1, "nominal": 10, "other": 1},  # 走者の定義文は動詞で終わる
         "v": {"adjective": 1, "godan": 3, "ichidan": 2, "past": 1},
     }

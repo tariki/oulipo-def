@@ -93,3 +93,9 @@ class Token:
     def is_word(self) -> bool:
         """置換対象の語の候補か。"""
         return self.word is not None
+
+    @property
+    def display_surface(self) -> str:
+        """文章中の表記。形状詞の語は、後ろの「だ」の系列(copula)の表記もつなげる。"""
+        copula = self.word.copula if self.word is not None else None
+        return self.surface if copula is None else self.surface + copula.surface
