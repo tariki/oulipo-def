@@ -1,0 +1,18 @@
+/* 流用元: oulipo-s-7@b2c3771 web/src/components/StatusBanner.module.css */
+.notice,
+.error {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 6px solid;
+}
+
+.notice {
+  background: var(--color-notice-surface);
+  border-left-color: var(--color-band);
+}
+
+.error {
+  color: var(--color-error);
+  background: var(--color-error-surface);
+  border-left-color: var(--color-error);
+}

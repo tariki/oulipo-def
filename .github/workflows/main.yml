@@ -1,0 +1,52 @@
+# 流用元: oulipo-s-7@b2c3771 .github/workflows/main.yml
+# mainへのマージ時のCI。E2Eテスト(画面の性能 performance.spec.ts を含む)。本物の辞書のビルド、
+# 報告の一致、スナップショット、性能(サーバー)は dictionary.yml で行う
+# (docs/development-guidelines.md「手元で確かめることとCI」)。失敗したら、まずそのプルリクエストを戻す(revert)。
+name: main
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: main
+  cancel-in-progress: false
+
+jobs:
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: 依存関係を入れる
+        run: npm ci
+      - name: ブラウザを入れる(Chromium、WebKit)
+        run: npx playwright install --with-deps chromium webkit
+      - name: E2Eテスト(PC幅とスマートフォン幅360pxの、Chromium・WebKit)
+        run: npm run e2e
+        env:
+          CI: "true"
+          E2E_WEBKIT: "1"
+      - name: 画面の性能テスト(PC幅のChromium、1つずつ。CIは上限を2倍にする)
+        run: npm run e2e:performance
+        env:
+          CI: "true"
+          E2E_PERF_LIMIT_FACTOR: "2"
+      - name: 失敗したときの記録を残す
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: web/test-results/
+          retention-days: 7

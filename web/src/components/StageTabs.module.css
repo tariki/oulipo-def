@@ -1,0 +1,40 @@
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.label {
+  font-weight: bold;
+}
+
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* 選んでいるタブは地と文字を反転させ、太い下線も付ける(色だけに頼らない) */
+.tab,
+.selected {
+  min-height: 44px;
+  padding: var(--space-1) var(--space-3);
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-background);
+  border: 1px solid var(--color-band);
+  cursor: pointer;
+}
+
+.selected {
+  font-weight: bold;
+  color: var(--color-on-band);
+  background: var(--color-band);
+  text-decoration: underline solid 3px;
+  text-underline-offset: 4px;
+}
+
+.truncation {
+  margin: 0;
+}

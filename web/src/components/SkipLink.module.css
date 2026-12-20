@@ -1,0 +1,13 @@
+/* 流用元: oulipo-s-7@b2c3771 web/src/components/SkipLink.module.css */
+.skipLink {
+  position: absolute;
+  left: var(--space-2);
+  top: -100px;
+  padding: var(--space-2);
+  z-index: 2;
+  background: var(--color-background);
+}
+
+.skipLink:focus {
+  top: var(--space-2);
+}
