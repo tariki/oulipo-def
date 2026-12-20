@@ -2,8 +2,8 @@
 """構造化ログの設定と、ログを出す関数。
 
 ログの形式は docs/functional-design.md「ログの形式」。標準出力に1行1つのJSONで出す。
-S+7との違い: `kind = request`・`analytics` の行を出す関数(log_request・log_event)は、
-項目が変わるため Web API の作業で足す。
+S+7との違い: `kind = request` の行の項目を、変換の深さ・作れた深さ・入力の文字数・生成した文字数に
+する(S+7の mode・n の代わり)。
 `logging` を直接使ってよいのはこのモジュールだけ(ほかはここの関数を使う)。
 入力文と変換結果は、どの関数にも渡さない(docs/development-guidelines.md「入力文を残さない」)。
 """
@@ -75,6 +75,57 @@ def log_app(message: str, *, severity: Severity = "INFO", **fields: FieldValue) 
     _emit("app", severity, message, fields)
 
 
+def log_request(  # noqa: PLR0913  ログの形式の項目をそのまま名前つきで受け取る
+    *,
+    method: str,
+    path: str,
+    status: int,
+    duration_ms: int,
+    client: str | None,
+    error_code: str | None,
+    depth: int | None = None,
+    reached_depth: int | None = None,
+    chars: int | None = None,
+    generated_chars: int | None = None,
+) -> None:
+    """`kind = request` の行を出す(`/api/v1/*` の呼び出しごとに1行)。
+
+    Args:
+        method: HTTPメソッド。
+        path: パス。クエリ文字列は含めない。
+        status: HTTPステータス。
+        duration_ms: 処理時間(ミリ秒)。
+        client: `X-Deflit-Client` の値。無い、または形式の違う値ならNone。
+        error_code: エラーのときのコード。
+        depth: 変換の深さ(`/api/v1/transform` のみ。以下同じ)。
+        reached_depth: 作れた最も深い段の深さ。
+        chars: 入力の文字数(本文は出さない)。
+        generated_chars: 生成した文字数。
+    """
+    fields: dict[str, FieldValue] = {
+        "method": method,
+        "path": path,
+        "status": status,
+        "duration_ms": duration_ms,
+        "client": client,
+        "error_code": error_code,
+    }
+    if depth is not None:
+        fields.update(
+            depth=depth, reached_depth=reached_depth, chars=chars, generated_chars=generated_chars
+        )
+    _emit("request", "INFO", f"{method} {path} {status}", fields)
+
+
+def log_event(event: Mapping[str, FieldValue]) -> None:
+    """`kind = analytics` の行を出す。受け付けたイベントの項目を `event` の下に入れる。
+
+    Args:
+        event: 検証済みのイベントの項目(キーはAPIと同じcamelCase)。
+    """
+    _emit("analytics", "INFO", "analytics event", {}, nested={"event": dict(event)})
+
+
 def log_error(message: str, error: BaseException) -> None:
     """`kind = app`・`ERROR` の行を出す。例外のクラス名と場所だけを出し、メッセージは出さない。
 
@@ -94,8 +145,10 @@ def _emit(
     severity: Severity,
     message: str,
     fields: Mapping[str, FieldValue],
+    nested: Mapping[str, Mapping[str, FieldValue]] | None = None,
 ) -> None:
     entry: dict[str, object] = {_to_camel(k): v for k, v in fields.items()}
+    entry.update(nested or {})
     _LOGGER.log(
         _SEVERITY_LEVELS[severity],
         message,

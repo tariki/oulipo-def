@@ -90,9 +90,8 @@ jobs:
       - name: npm audit(画面に含まれる依存関係。深刻度が高以上で失敗)
         run: npm audit --omit=dev --audit-level=high
 
-  # 生成物を作り直し、コミット済みのものと差分が無いことを確かめる(依存関係を変えたのに、
-  # 作り直し忘れたことを見つける)。APIの型(scripts/generate-api-types.sh)は、
-  # FastAPIのアプリを作る作業でここに足す
+  # 生成物(APIの型とライセンス一覧)を作り直し、コミット済みのものと差分が無いことを確かめる
+  # (APIや依存関係を変えたのに、作り直し忘れたことを見つける)
   generated:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -112,6 +111,8 @@ jobs:
         run: |
           uv sync --locked --directory server
           npm ci --prefix web
+      - name: APIの型を作り直す
+        run: scripts/generate-api-types.sh
       - name: ライセンス一覧を作り直す
         run: scripts/generate-licenses.sh
       - name: 差分が無いこと(新しく作られたファイルも含める)

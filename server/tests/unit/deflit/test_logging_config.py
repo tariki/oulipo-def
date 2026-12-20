@@ -5,7 +5,7 @@ import re
 
 import pytest
 
-from deflit.logging_config import configure_logging, log_app, log_error
+from deflit.logging_config import configure_logging, log_app, log_error, log_event, log_request
 
 ISO_UTC = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$")
 
@@ -176,6 +176,75 @@ def test_exception_logs_type_and_stack_without_message(capsys: pytest.CaptureFix
     assert entry["exceptionType"] == "ValueError"
     assert isinstance(entry["stack"], list)
     assert entry["stack"]
+
+
+def test_log_request_has_request_fields(capsys: pytest.CaptureFixture[str]) -> None:
+    configure_logging("json", "INFO")
+
+    log_request(
+        method="POST",
+        path="/api/v1/transform",
+        status=200,
+        duration_ms=12,
+        client="web",
+        error_code=None,
+        depth=3,
+        reached_depth=2,
+        chars=120,
+        generated_chars=5000,
+    )
+
+    [entry] = read_json_lines(capsys)
+    assert entry["kind"] == "request"
+    assert {k: entry[k] for k in ("method", "path", "status", "durationMs", "client")} == {
+        "method": "POST",
+        "path": "/api/v1/transform",
+        "status": 200,
+        "durationMs": 12,
+        "client": "web",
+    }
+    assert (
+        entry["errorCode"],
+        entry["depth"],
+        entry["reachedDepth"],
+        entry["chars"],
+        entry["generatedChars"],
+    ) == (None, 3, 2, 120, 5000)
+
+
+def test_log_request_without_transform_fields(capsys: pytest.CaptureFixture[str]) -> None:
+    configure_logging("json", "INFO")
+
+    log_request(
+        method="GET",
+        path="/api/v1/meta",
+        status=503,
+        duration_ms=0,
+        client=None,
+        error_code="SERVICE_STARTING",
+    )
+
+    [entry] = read_json_lines(capsys)
+    assert entry["errorCode"] == "SERVICE_STARTING"
+    assert "depth" not in entry
+    assert "generatedChars" not in entry
+
+
+def test_log_event_nests_event_fields(capsys: pytest.CaptureFixture[str]) -> None:
+    configure_logging("json", "INFO")
+
+    log_event(
+        {"event": "stage_view", "pageViewId": "7f3a9c2e5b1d4a60", "transformSeq": 2, "depth": 2}
+    )
+
+    [entry] = read_json_lines(capsys)
+    assert entry["kind"] == "analytics"
+    assert entry["event"] == {
+        "event": "stage_view",
+        "pageViewId": "7f3a9c2e5b1d4a60",
+        "transformSeq": 2,
+        "depth": 2,
+    }
 
 
 def test_log_error_outputs_type_and_stack_without_message(
