@@ -521,7 +521,7 @@ architecture.md「S+7のコードの流用」の方式(基準のコミット `b2
 | `web/tests/unit/` の流用した部品のテスト、`web/tests/e2e/` の準備中・キーボード・スマートフォン幅のテスト | 変えて使う | 画面の変更に合わせる |
 | `data/wnjpn.db.sha256`、`licenses/`(`generated/` を除く) | そのまま | - |
 | `data/standard-texts/` | 変えて使う | 入力の上限(2,000文字)に収まるよう、各本を作品の冒頭から2,000文字以内(最後の文の切れ目まで)に切る。S+7のファイルは各約5,500〜5,750文字 |
-| `data/excluded-lemmas.txt` | そのまま(用途は変わる) | S+7は置換先の名詞の除外、このアプリは定義文の部分一致による語義の除外に使う。語義を落としすぎないかは、ビルドの報告(自動で選べる語義が無い見出し語が1%以下)で確かめる |
+| `data/excluded-lemmas.txt` | 変えて使う(語はそのまま) | 冒頭のコメント(用途の説明)だけを直した。S+7は置換先の名詞の除外、このアプリは定義文の部分一致による語義の除外に使う。語義を落としすぎないかは、ビルドの報告(自動で選べる語義が無い見出し語が1%以下)で確かめる |
 
 **流用しない**: `s7/services/gojuon_shifter.py`・`concept_shifter.py`・`shifter.py`・`gojuon_collation.py`・`text_chunker.py`、`s7builder/reading_assigner.py`・`sibling_indexer.py`、画面の `ModeSelector`・`RoutePanel`・`segments/joinSegments.ts`、それらのテスト(S+7に固有の処理: 五十音順、概念版、読み、長文の分割)
 
@@ -619,7 +619,7 @@ repositories/  adapters/tokenizer.py(インターフェース)
 | 2 | forbidden | `deflit.api`・`deflit.services`・`deflit.repositories`・`deflit.domain`・`deflit.adapters.tokenizer` から `deflit.adapters.sudachi_tokenizer` と `sudachipy` を取り込まない(Sudachiを直接使えるのは `sudachi_tokenizer.py` だけ。S+7と同じ) |
 | 3 | forbidden | `deflit.services`・`deflit.repositories`・`deflit.adapters`・`deflit.domain` から `deflit.config`・`deflit.logging_config`・`fastapi`・`starlette` を取り込まない |
 | 4 | forbidden | `deflit` のどのモジュールからも `deflitbuilder` を取り込まない |
-| 5 | forbidden | 辞書ビルダーと共有するモジュールから `deflit.repositories.dictionary_repository`・`deflit.services.conjugation_table`・`deflit.services.inflector`・`deflit.services.stage_expander` などの共有しないモジュールを取り込まない。`deflit.api`・`deflit.adapters.sudachi_tokenizer` も取り込まない(語の抽出の作業で、`deflit.repositories` 全体を対象に置いた。`dictionary_schema.py` を作るときに、共有しないモジュールだけの指定に直す) |
+| 5 | forbidden | 辞書ビルダーと共有するモジュールから `deflit.repositories.dictionary_repository`・`deflit.services.conjugation_table`・`deflit.services.inflector`・`deflit.services.stage_expander` などの共有しないモジュールを取り込まない。`deflit.api`・`deflit.adapters.sudachi_tokenizer` も取り込まない。`pyproject.toml` では2つに分ける: 共有する `services/` のモジュールからは `deflit.repositories` 全体を禁止する(表のとおり `dictionary_schema.py` にも依存しない)。`dictionary_schema.py` からは `deflit.api`・`deflit.services`・`deflit.adapters` を禁止し、`dictionary_repository.py` は作る作業で足す |
 | 6 | forbidden | `deflitbuilder` から `deflit.api`・`deflit.app`・`deflit.config` を取り込まない |
 | 7 | forbidden | `deflitbuilder` の `quality_report` 以外から `deflit.composition` を取り込まない |
 | 8 | forbidden | `deflit.api` から `deflit.composition` を取り込まない |

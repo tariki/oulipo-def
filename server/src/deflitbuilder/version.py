@@ -10,3 +10,5 @@ from typing import Final
 DICTIONARY_VERSION: Final = "2026.12.0"
 # そのバージョンを決めた日(DictionaryMeta.built_at)。ビルドの決定性のため実行時刻は使わない
 BUILT_AT: Final = "2026-12-14"
+# 元データ(DictionaryMeta.wordnet_version)。data/wnjpn.db.sha256 と合わせる
+WORDNET_VERSION: Final = "wnjpn-1.1"

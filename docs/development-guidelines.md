@@ -125,7 +125,7 @@ const charCount = text.length;
 ```
 
 - 書き換えが大きくなっても、この行は消さない。流用元を追えなくなるため。どれだけ変えたかは `docs/repository-structure.md`「S+7からの流用」の表の区分(「そのまま」「変えて使う」)で表し、ほぼ書き直した場合は区分を「独立」に変えて変更点に書く
-- コメントを書けないファイル(`package.json`・`tsconfig*.json`・`.prettierrc` などのJSON)には書かない。流用元は `docs/repository-structure.md`「S+7からの流用」の表で追う
+- コメントを書けないファイル(`package.json`・`tsconfig*.json`・`.prettierrc` などのJSON、`sha256sum -c` の形を崩せない `data/wnjpn.db.sha256`)には書かない。流用元は `docs/repository-structure.md`「S+7からの流用」の表で追う
 - S+7で不具合を直したら、流用元の行があるファイルを探し、こちらにも直すかを判断する(`grep -r "流用元: oulipo-s-7" server web`)。判断は、このリポジトリのIssueに記録する
 
 ## コーディング規約: Python(server/)

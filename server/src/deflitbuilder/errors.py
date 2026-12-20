@@ -1,0 +1,9 @@
+# 流用元: oulipo-s-7@b2c3771 server/src/s7builder/errors.py
+"""辞書ビルダーの例外。"""
+
+
+class BuildError(Exception):
+    """辞書のビルドの失敗。__main__.py が捕まえ、理由を標準エラー出力に書いて終了コード1で終わる。
+
+    メッセージには件数・ファイル名・概念IDだけを入れる。
+    """
