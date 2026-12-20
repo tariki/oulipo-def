@@ -120,9 +120,8 @@ skip_empty = true
 # --- import-linter(docs/repository-structure.md「依存関係のルール」) ---
 # 契約名の先頭の番号は、docs/repository-structure.md の契約の表の番号。
 # import-linter は、契約で名指ししたモジュールが無いとエラーにする。まだ無いモジュール
-# (deflit.config・deflit.logging_config・deflit.app・deflit.composition・
-# 共有するモジュールなど)を名指しする契約・項目は、
-# そのモジュールを作る作業で足す(#7・#8・#9 と、#3・#5・#6 の残り)。
+# (deflit.config・deflit.app・deflit.composition・dictionary_repository など)を名指しする契約・
+# 項目は、そのモジュールを作る作業で足す(#7・#8 と、#3・#5・#6・#9 の残り)。
 # forbidden 契約は直接の取り込みだけを禁止する(allow_indirect_imports)。既定のままだと、
 # api → services → repositories のような設計どおりの経路まで違反になるため。
 # 層をまたぐ間接的な依存は layers 契約で確かめる。
@@ -156,11 +155,12 @@ source_modules = [
 forbidden_modules = ["deflit.adapters.sudachi_tokenizer", "sudachipy"]
 
 [[tool.importlinter.contracts]]
-name = "#3 services・repositories・adapters・domain は Webフレームワークを使わない"
+name = "#3 services・repositories・adapters・domain は Webフレームワークとログを使わない"
 type = "forbidden"
 allow_indirect_imports = true
 source_modules = ["deflit.services", "deflit.repositories", "deflit.adapters", "deflit.domain"]
-forbidden_modules = ["fastapi", "starlette"]
+# deflit.config は作る作業で足す
+forbidden_modules = ["deflit.logging_config", "fastapi", "starlette"]
 
 [[tool.importlinter.contracts]]
 name = "#4 deflit は deflitbuilder に依存しない"
@@ -182,6 +182,7 @@ source_modules = [
   "deflit.services.noun_matcher",
   "deflit.services.formal_nouns",
   "deflit.services.form_classifier",
+  "deflit.services.ending_classifier",
   "deflit.services.sudachi_names",
 ]
 forbidden_modules = ["deflit.api", "deflit.repositories", "deflit.adapters.sudachi_tokenizer"]
@@ -201,3 +202,25 @@ type = "forbidden"
 allow_indirect_imports = true
 source_modules = ["deflitbuilder"]
 forbidden_modules = ["deflit.api"]
+
+[[tool.importlinter.contracts]]
+name = "#9 ログを出してよいモジュールだけが logging_config を使う(一部)"
+type = "forbidden"
+allow_indirect_imports = true
+# docs/development-guidelines.md「2. 入力文を残さない」の表。deflitbuilder で使ってよいのは
+# __main__・dictionary_builder・quality_report だけ。deflit.api の中の分け方(routers の events 以外
+# など)は Web API の作業で足す
+source_modules = [
+  "deflit.services",
+  "deflit.repositories",
+  "deflit.adapters",
+  "deflit.domain",
+  "deflitbuilder",
+]
+forbidden_modules = ["deflit.logging_config"]
+# 使ってよいモジュールだけを除く(新しいモジュールは、足し忘れても禁止される側になる)。
+# quality_report は作る作業で足す(import-linter は無いモジュールを名指しするとエラーにする)
+ignore_imports = [
+  "deflitbuilder.__main__ -> deflit.logging_config",
+  "deflitbuilder.dictionary_builder -> deflit.logging_config",
+]
