@@ -256,3 +256,18 @@ def test_quality_failures_exit_with_1(
 
     assert code == 1
     assert message in capsys.readouterr().err
+
+
+@pytest.mark.usefixtures("texts")
+def test_quality_warns_when_baseline_compares_nothing(
+    tmp_path: Path, small_dictionary: SmallDictionary, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Given: キー名の綴りを間違えた基準値
+    baseline = tmp_path / "reports" / "quality-baseline.json"
+    baseline.parent.mkdir()
+    baseline.write_text('{"texts": {"a": {"replace_rate": 99.0}}}', encoding="utf-8")
+
+    code = main(_quality_args(tmp_path, small_dictionary.path))
+
+    assert code == 0
+    assert "比べられた文章がありません" in capsys.readouterr().out

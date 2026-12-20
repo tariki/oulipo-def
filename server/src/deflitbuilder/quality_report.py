@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Final, get_args
 
 from deflit.composition import build_transform_service
+from deflit.domain.limits import MAX_CHARS
 from deflit.domain.token import WordInfo, WordPos
 from deflit.domain.transform import StageTokens, TransformResult, WordOutcome
 
@@ -140,11 +141,19 @@ class QualityReporter:
         Raises:
             FileNotFoundError: 変換用辞書が無いとき。
             DictionaryIntegrityError: 変換用辞書が読めないとき。
+            ValueError: 標準の文章が空か、入力の上限(2,000文字)を超えるとき。
         """
+        standard_texts = list_standard_texts(texts_dir)
+        for name, text in standard_texts:
+            if not 0 < len(text) <= MAX_CHARS:
+                # 変換は入力の検証を前提にするため、上限を超えた文章はここで断る
+                raise ValueError(
+                    f"標準の文章 {name} が1〜{MAX_CHARS}文字ではありません: {len(text)}"
+                )
         service = build_transform_service(dictionary)
         texts = tuple(
             _measure_text(name, text, service.transform(text, QUALITY_DEPTH))
-            for name, text in list_standard_texts(texts_dir)
+            for name, text in standard_texts
         )
         return QualityReport(
             dictionary_version=service.dictionary_version, depth=QUALITY_DEPTH, texts=texts
@@ -154,9 +163,10 @@ class QualityReporter:
 def _measure_text(name: str, text: str, result: TransformResult) -> TextQuality:
     # 最も深い段の語は unexpanded のため、集計は「次の段を作った段」だけ
     expanded = list(zip(result.stages[:-1], result.outcomes[:-1], strict=True))
-    stages = tuple(_measure_stage(stage, outcomes) for stage, outcomes in expanded)
+    pairs = [_pairs(stage, outcomes) for stage, outcomes in expanded]
+    stages = tuple(_measure_stage(p) for p in pairs)
     empty = StageQuality(0, 0, 0, 0, 0, 0.0, 0.0)
-    first_pairs = _pairs(*expanded[0]) if expanded else []
+    first_pairs = pairs[0] if pairs else []
     return TextQuality(
         name=name,
         chars=len(text),
@@ -175,9 +185,8 @@ def _pairs(
     return list(zip(words, outcomes, strict=True))
 
 
-def _measure_stage(stage: StageTokens, outcomes: Sequence[WordOutcome]) -> StageQuality:
+def _measure_stage(pairs: Sequence[tuple[WordInfo, WordOutcome]]) -> StageQuality:
     """機能設計書の StageCounts と同じ定義で数える(response_builder.count_first_stage と同じ)。"""
-    pairs = _pairs(stage, outcomes)
     statuses = [o.status for _, o in pairs]
     excluded = statuses.count("excluded")
     replaced = statuses.count("replaced")
@@ -243,9 +252,11 @@ def find_drops(
 ) -> list[str]:
     """深さ1の率が、基準値から threshold ポイント以上悪くなった値を、説明の文で返す。
 
-    基準値の形は `{"texts": {"<名前>": {"replaced_rate": 率, "cannot_inflect_rate": 率}}}`。
-    置換率は下がったら、合わせ損ない率は上がったら知らせる。基準値に無い文章・項目は比べない
-    (標準の文章を差し替えたときは、基準値もまとめて取り直すため)。
+    基準値の形は `{"texts": {"<名前>": {"replaced_rate": 率, "cannot_inflect_rate": 率}}}`
+    (報告の first_stage と同じキー。報告のキーを変えたら基準値の形も直す)。置換率は下がったら、
+    合わせ損ない率は上がったら知らせる。基準値に無い文章・項目は比べない(標準の文章を差し替えたときは、
+    基準値もまとめて取り直すため)。差は小数2桁に丸めてから比べる(率は小数2桁で、浮動小数点の
+    誤差で「ちょうど5ポイント」を見逃さないため)。
 
     Args:
         report: 今回の報告。
@@ -255,29 +266,60 @@ def find_drops(
     Returns:
         悪くなった値ごとの説明。無ければ空。
     """
+    changes: list[str] = []
+    for text, base in _matched(report, baseline):
+        replaced = _number(base.get("replaced_rate"))
+        if replaced is not None:
+            drop = round(replaced - text.first_stage.replaced_rate, _RATE_DIGITS)
+            if drop >= threshold:
+                changes.append(
+                    f"{text.name}: 置換率 {text.first_stage.replaced_rate:.2f}% が基準値 "
+                    f"{replaced:.2f}% から {drop:.2f} ポイント下がりました"
+                )
+        cannot = _number(base.get("cannot_inflect_rate"))
+        if cannot is not None:
+            rise = round(text.first_stage.cannot_inflect_rate - cannot, _RATE_DIGITS)
+            if rise >= threshold:
+                changes.append(
+                    f"{text.name}: 合わせ損ない率 {text.first_stage.cannot_inflect_rate:.2f}% が"
+                    f"基準値 {cannot:.2f}% から {rise:.2f} ポイント上がりました"
+                )
+    return changes
+
+
+def count_compared(report: QualityReport, baseline: Mapping[str, object]) -> int:
+    """基準値と比べられた文章の数(基準値の形の誤りで、比較が黙って無効になるのを見つけるため)。"""
+    return sum(
+        any(_number(base.get(key)) is not None for key in ("replaced_rate", "cannot_inflect_rate"))
+        for _, base in _matched(report, baseline)
+    )
+
+
+def baseline_from(report: QualityReport) -> dict[str, object]:
+    """報告から基準値を作る(最初の基準値・更新の専用プルリクエストで使う形)。"""
+    return {
+        "texts": {
+            text.name: {
+                "replaced_rate": text.first_stage.replaced_rate,
+                "cannot_inflect_rate": text.first_stage.cannot_inflect_rate,
+            }
+            for text in report.texts
+        }
+    }
+
+
+def _matched(
+    report: QualityReport, baseline: Mapping[str, object]
+) -> list[tuple[TextQuality, Mapping[str, object]]]:
     texts = baseline.get("texts")
     if not isinstance(texts, Mapping):
         return []
-    changes: list[str] = []
+    pairs: list[tuple[TextQuality, Mapping[str, object]]] = []
     for text in report.texts:
         base = texts.get(text.name)
-        if not isinstance(base, Mapping):
-            continue
-        replaced = _number(base.get("replaced_rate"))
-        if replaced is not None and replaced - text.first_stage.replaced_rate >= threshold:
-            changes.append(
-                f"{text.name}: 置換率 {text.first_stage.replaced_rate:.2f}% が基準値 "
-                f"{replaced:.2f}% から {replaced - text.first_stage.replaced_rate:.2f} ポイント"
-                "下がりました"
-            )
-        cannot = _number(base.get("cannot_inflect_rate"))
-        if cannot is not None and text.first_stage.cannot_inflect_rate - cannot >= threshold:
-            changes.append(
-                f"{text.name}: 合わせ損ない率 {text.first_stage.cannot_inflect_rate:.2f}% が"
-                f"基準値 {cannot:.2f}% から "
-                f"{text.first_stage.cannot_inflect_rate - cannot:.2f} ポイント上がりました"
-            )
-    return changes
+        if isinstance(base, Mapping):
+            pairs.append((text, base))
+    return pairs
 
 
 def _number(value: object) -> float | None:

@@ -108,11 +108,3 @@ def test_quality_report_matches_transform(
         counts.replaced_count,
         counts.inflectable_count,
     )
-
-
-def test_standard_texts_exist_and_fit_input_limit() -> None:
-    """標準の文章が3本あり、入力の上限(2,000文字)に収まり、文の切れ目で終わること。"""
-    assert [name for name, _ in TEXTS] == ["chumon", "rashomon", "wagahai"]
-    for name, text in TEXTS:
-        assert 0 < len(text) <= 2_000, name
-        assert text.endswith("。"), name

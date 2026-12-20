@@ -38,11 +38,10 @@ def _limit_seconds() -> float:
 
 
 def _text() -> str:
-    """標準の文章3本をつなげ、入力の上限(2,000文字)で切る。"""
-    joined = "\n".join(
-        text for _, text in list_standard_texts(REPO_ROOT / "data" / "standard-texts")
-    )
-    return joined[:MAX_CHARS]
+    """標準の文章3本の冒頭から同じ文字数ずつ取ってつなげ、入力の上限(2,000文字)にする。"""
+    texts = [text for _, text in list_standard_texts(REPO_ROOT / "data" / "standard-texts")]
+    each = math.ceil(MAX_CHARS / len(texts))
+    return "\n".join(text[:each] for text in texts)[:MAX_CHARS]
 
 
 def _percentile_95(durations: list[float]) -> float:
@@ -69,9 +68,11 @@ def test_transform_2000_chars_depth_5_within_limit(real_service: TransformServic
     word_count = len(result.outcomes[0])
     assert word_count >= MIN_WORDS
     p95 = _percentile_95(durations)
+    median = statistics.median(durations)
+    truncated = result.truncation.depth if result.truncation is not None else None
     print(  # noqa: T201  測った値を残す(性能に効く変更のプルリクエストに書くため)
-        f"\n2,000文字・深さ5: 語{word_count}個 作れた深さ{len(result.stages) - 1} "
-        f"中央値 {statistics.median(durations):.3f}秒 95パーセンタイル {p95:.3f}秒 "
-        f"(上限 {_limit_seconds():.1f}秒、{RUNS}回)"
+        f"\n2,000文字・深さ5: 語{word_count}個 作れた深さ{len(result.stages) - 1}"
+        f"(打ち切った深さ {truncated}) 中央値 {median:.3f}秒 95パーセンタイル {p95:.3f}秒"
+        f"(中央値の{p95 / median:.1f}倍) 上限 {_limit_seconds():.1f}秒、{RUNS}回"
     )
     assert p95 <= _limit_seconds()

@@ -546,7 +546,7 @@ S+7と同じ分担。
 
 - 上の表の「プルリクエスト」と「mainへのマージ」の列の○は、特に書いていなければ `ci.yml` で行う(`ci.yml` はプルリクエストとmainへのマージの両方で動く)。E2Eは `main.yml`、本物の辞書を使う確認は `dictionary.yml`、イメージの確認は `docker.yml`(architecture.md「CI/CD」)
 
-- **辞書に関わるファイル**: `server/src/deflitbuilder/**`、`server/src/deflit/` の `services/`・`repositories/`・`adapters/`・`domain/`・`api/`・`app.py`・`config.py`、`server/pyproject.toml`、`server/uv.lock`、`server/tests/snapshot/**`・`performance/**`、`data/excluded-lemmas.txt`、`data/wnjpn.db.sha256`、`data/standard-texts/**`、`data/reports/**`、`licenses/wordnet-ja.txt`、辞書のスクリプト(`scripts/fetch-wordnet.sh`・`build-dictionary.sh`・`check-reports.sh`)、`server/tests/conftest.py`、`.github/workflows/dictionary.yml`。これらを変えたプルリクエストでは、`dictionary.yml` が `paths` の条件で、辞書のビルド、報告の一致、スナップショット、性能(サーバー)を実行する。辞書の更新忘れと結果の変化をマージ前に見つけるため。パスで絞るため、ルールセットの必須チェックには入れない(S+7と同じ)
+- **辞書に関わるファイル**: `server/src/deflitbuilder/**`、`server/src/deflit/` の `services/`・`repositories/`・`adapters/`・`domain/`・`api/`・`composition.py`・`app.py`・`config.py`、`server/pyproject.toml`、`server/uv.lock`、`server/tests/snapshot/**`・`performance/**`、`data/excluded-lemmas.txt`、`data/wnjpn.db.sha256`、`data/standard-texts/**`、`data/reports/**`、`licenses/wordnet-ja.txt`、辞書のスクリプト(`scripts/fetch-wordnet.sh`・`build-dictionary.sh`・`check-reports.sh`)、`server/tests/conftest.py`、`.github/workflows/dictionary.yml`。これらを変えたプルリクエストでは、`dictionary.yml` が `paths` の条件で、辞書のビルド、報告の一致、スナップショット、性能(サーバー)を実行する。辞書の更新忘れと結果の変化をマージ前に見つけるため。パスで絞るため、ルールセットの必須チェックには入れない(S+7と同じ)
 - 依存関係を変えたら `scripts/generate-licenses.sh`、APIを変えたら `scripts/generate-api-types.sh` を手元で実行し、結果をコミットする(CIは作り直して差分を確かめるだけ。S+7と同じ)
 - **DependabotのPR**: ライセンス一覧(`licenses/generated/`)を作り直せないため、`ci.yml` の `generated` のジョブで落ちることがある。その場合は、開発者がPRのブランチをチェックアウトして `scripts/generate-licenses.sh` を実行し、追加のコミットを積む。`uv.lock` を変えるPRは `dictionary.yml` も動く(辞書に関わるファイルのため)。報告やスナップショットに差分が出たら、結果が変わる更新として「変換用辞書を変えるときの手順」に回す
 
@@ -775,6 +775,7 @@ describe('groupChunks', () => {
   1. 品質が下がることを承知で仕様を変えた場合(例: 不適切な語を除くために、除外リストに語を足した)。仕様を変えたプルリクエストをマージした後に行う
   2. 標準の文章を差し替えた場合
 - **更新のしかた**: 専用のプルリクエスト(`dict/baseline-[内容]`)で行い、基準値のファイルだけを変える。更新の理由と、前後の値を `data/dictionary-history.md` に書く
+- **基準値の作り方**: コミット済みの `quality-report.json` の各文章の `first_stage` の2つの率から作る(`deflitbuilder.quality_report.baseline_from` と同じ形)。例: `jq '{texts: (.texts | map({(.name): (.first_stage | {replaced_rate, cannot_inflect_rate})}) | add)}' data/reports/quality-report.json > data/reports/quality-baseline.json`。`quality` のコマンドは、基準値があるのに1本も比べられなければ警告を出す(キー名の誤りなどで比較が黙って無効になるのを防ぐ)
 - 普通の `dict/` のプルリクエストでは、基準値のファイルを変えない(`check-dictionary-version.sh` が、`dict/baseline-` 以外のブランチで基準値のファイルを変えていたら失敗させる)
 
 ### 辞書のバージョンの上げ忘れの検出

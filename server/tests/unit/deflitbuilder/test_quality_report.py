@@ -14,6 +14,8 @@ from deflitbuilder.quality_report import (
     QualityReporter,
     StageQuality,
     TextQuality,
+    baseline_from,
+    count_compared,
     find_drops,
     list_standard_texts,
     read_standard_text,
@@ -122,6 +124,22 @@ def test_find_drops(replaced: float, cannot: float, expected: list[str]) -> None
 
 
 @pytest.mark.parametrize(
+    ("base", "now", "expected_count"),
+    [
+        ((11.79, 0.0), (6.79, 0.0), 1),  # 差をそのまま引くと 4.999999999999999 になる組
+        ((0.0, 28.62), (0.0, 33.62), 1),
+        ((11.79, 0.0), (6.80, 0.0), 0),  # 4.99ポイント
+        ((11.79, 0.0), (6.78, 0.0), 1),  # 5.01ポイント
+    ],
+)
+def test_find_drops_exactly_five_points_despite_float_error(
+    base: tuple[float, float], now: tuple[float, float], expected_count: int
+) -> None:
+    baseline = {"texts": {"a": {"replaced_rate": base[0], "cannot_inflect_rate": base[1]}}}
+    assert len(find_drops(_report_with(*now), baseline)) == expected_count
+
+
+@pytest.mark.parametrize(
     "baseline",
     [
         {},
@@ -133,6 +151,31 @@ def test_find_drops(replaced: float, cannot: float, expected: list[str]) -> None
 )
 def test_find_drops_ignores_missing_or_malformed_baseline(baseline: dict[str, object]) -> None:
     assert find_drops(_report_with(0.0, 100.0), baseline) == []
+    # 黙って比べなくなったことを、コマンドが警告できるように数える
+    assert count_compared(_report_with(0.0, 100.0), baseline) == 0
+
+
+def test_baseline_from_report_round_trips(report: QualityReport) -> None:
+    baseline = baseline_from(report)
+
+    assert find_drops(report, baseline) == []
+    assert count_compared(report, baseline) == len(report.texts)
+    assert baseline["texts"] == {
+        t.name: {
+            "replaced_rate": t.first_stage.replaced_rate,
+            "cannot_inflect_rate": t.first_stage.cannot_inflect_rate,
+        }
+        for t in report.texts
+    }
+
+
+@pytest.mark.parametrize("text", ["", "あ" * 2_001])
+def test_report_rejects_texts_outside_input_limit(
+    small_dictionary: SmallDictionary, tmp_path: Path, text: str
+) -> None:
+    (tmp_path / "long.txt").write_text(text, encoding="utf-8")
+    with pytest.raises(ValueError, match="1〜2000文字ではありません"):
+        QualityReporter().report(small_dictionary.path, tmp_path)
 
 
 def test_write_quality_report_sorts_keys(report: QualityReport, tmp_path: Path) -> None:

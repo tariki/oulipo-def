@@ -25,7 +25,12 @@ from deflit.logging_config import configure_logging, log_app, log_error
 from deflitbuilder.build_report import write_build_report
 from deflitbuilder.dictionary_builder import DictionaryBuilder
 from deflitbuilder.errors import BuildError
-from deflitbuilder.quality_report import QualityReporter, find_drops, write_quality_report
+from deflitbuilder.quality_report import (
+    QualityReporter,
+    count_compared,
+    find_drops,
+    write_quality_report,
+)
 
 # server/src/deflitbuilder/__main__.py から4段上がリポジトリ直下(辞書ビルダーは config.py を
 # 使わないため、ここで求める)
@@ -159,6 +164,12 @@ def _quality(args: argparse.Namespace) -> None:
     baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
     if not isinstance(baseline, dict):
         raise ValueError(f"品質の基準値の形が違います: {baseline_path}")
+    if count_compared(report, baseline) == 0:
+        # 基準値の形やキー名の誤りで、比較が黙って無効になるのを防ぐ
+        log_app(
+            "品質の基準値と比べられた文章がありません。基準値の形を確かめてください",
+            severity="WARNING",
+        )
     # 基準値から悪くなっても失敗にはしない。辞書を変えるプルリクエストで理由を説明する
     for change in find_drops(report, baseline):
         log_app(change, severity="WARNING")
