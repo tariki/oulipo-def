@@ -467,6 +467,7 @@ architecture.mdのマルチステージビルドに対応する(S+7と同じ構�
 ```
 docs/
 ├── ideas/                     # 壁打ちと計測のメモ(initial-requirements.md)
+├── images/                    # README の画像(screenshot.png: 変換画面。S+7と同じ)
 ├── product-requirements.md
 ├── functional-design.md
 ├── architecture.md
