@@ -1,9 +1,18 @@
 /* 流用元: oulipo-s-7@b2c3771 web/src/components/Wordmark.module.css */
-/* 帯の高さに合わせて、スマートフォンでは小さくする */
+/* 帯の高さに合わせて、スマートフォンでは小さくする。幅は縦横比(560:160)で決まる。
+   文字の大きさ・太さは Wordmark.tsx の text に効かせる(SVG の属性では CSS の変数を使えないため) */
 .wordmark {
   display: block;
   width: auto;
+  max-width: 100%;
   height: 4.5rem;
+}
+
+.wordmark text {
+  font-family: var(--font-body);
+  font-size: 78px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
 }
 
 @media (min-width: 768px) {

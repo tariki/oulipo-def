@@ -15,6 +15,14 @@ if [[ -f "$ROOT/.env" ]]; then
   env_args=(--env-file "$ROOT/.env")
 fi
 
+# 変換用辞書の既定の場所(DEFLIT_DICTIONARY_PATH の既定)は、サーバーの作業ディレクトリ(server/)から
+# 見た相対パスになり見つからないため、リポジトリの辞書の絶対パスを渡す。環境変数か .env で指定して
+# いれば、そちらを使う(uv run は、すでにある環境変数を .env で上書きしないため、.env にあるときは渡さない)
+if [[ -z "${DEFLIT_DICTIONARY_PATH:-}" ]] \
+  && ! grep -qs '^DEFLIT_DICTIONARY_PATH=' "$ROOT/.env"; then
+  export DEFLIT_DICTIONARY_PATH="$ROOT/data/build/deflit-dict.sqlite"
+fi
+
 # npm は子プロセス(vite)にシグナルを渡さないため、同じプロセスグループをまとめて止める
 cleanup() {
   trap - EXIT INT TERM

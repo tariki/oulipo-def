@@ -21,6 +21,7 @@ import { StatusBanner } from '../components/StatusBanner';
 import { TextInput } from '../components/TextInput';
 import { TransformButton } from '../components/TransformButton';
 import { useApiClient } from '../hooks/apiClientContext';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useStageSelection } from '../hooks/useStageSelection';
 import { type SettledTransform, type TransformState, useTransform } from '../hooks/useTransform';
 import { countChars } from '../text/countChars';
@@ -47,6 +48,7 @@ const EMPTY_TEXT_ID = 'empty-text-message';
  * 選んだ語の面(F5〜F7)は、それぞれの作業で足す。
  */
 export function TransformPage() {
+  useDocumentTitle();
   const client = useApiClient();
   const [pageViewId] = useState(createPageViewId);
   const transformSeq = useRef(0);
