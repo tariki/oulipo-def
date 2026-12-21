@@ -6,10 +6,12 @@ import { ApiError } from '../../../src/api/ApiError';
 import type { TransformResponse } from '../../../src/api/types';
 import {
   MAX_EXCLUDED_LEMMAS,
+  MAX_SENSE_OVERRIDES,
   SLOW_THRESHOLD_MS,
   type SettledTransform,
   useTransform,
 } from '../../../src/hooks/useTransform';
+import { CAT_SECOND_SENSE } from '../../support/fakeTransform';
 import { createFakeApi, starting, transformResponse } from '../support/fakeApi';
 
 beforeEach(() => {
@@ -505,5 +507,112 @@ describe('useTransform(置き換えない指定、P1: F6)', () => {
 
     expect(result.current.excludedLemmas).toEqual([]);
     expect(MAX_EXCLUDED_LEMMAS).toBe(200);
+  });
+});
+
+describe('useTransform(語義の指定、P1: F7)', () => {
+  const CAT = { lemma: '猫', pos: 'n' } as const;
+
+  async function transformed(api = createFakeApi()) {
+    const hook = setup(api);
+    await settle();
+    act(() => {
+      hook.result.current.setText('猫と名前。');
+    });
+    act(() => {
+      hook.result.current.submit();
+    });
+    await settle();
+    return hook;
+  }
+
+  it('語義を選ぶとすぐ変換し直し、同じ見出し語を選び直したら置き換える。除外と一緒に送る', async () => {
+    const { api, result, settled } = await transformed();
+
+    act(() => {
+      result.current.overrideSense(CAT, CAT_SECOND_SENSE);
+    });
+    await settle();
+    expect(api.transform).toHaveBeenLastCalledWith({
+      text: '猫と名前。',
+      depth: 3,
+      senseOverrides: [{ ...CAT, synsetId: CAT_SECOND_SENSE }],
+    });
+    expect(settled.at(-1)).toMatchObject({ ok: true, trigger: 'spec' });
+
+    act(() => {
+      result.current.overrideSense(CAT, '10000001-n');
+    });
+    await settle();
+    expect(result.current.senseOverrides).toEqual([{ ...CAT, synsetId: '10000001-n' }]);
+
+    act(() => {
+      result.current.toggleExclusion({ lemma: '名前', pos: 'n' });
+    });
+    await settle();
+    expect(api.transform).toHaveBeenLastCalledWith({
+      text: '猫と名前。',
+      depth: 3,
+      excludedLemmas: [{ lemma: '名前', pos: 'n' }],
+      senseOverrides: [{ ...CAT, synsetId: '10000001-n' }],
+    });
+  });
+
+  it('深さを変えても保ち、本文を編集したら消す。使えなかった指定は消す', async () => {
+    const { api, result } = await transformed();
+    act(() => {
+      result.current.overrideSense(CAT, CAT_SECOND_SENSE);
+    });
+    await settle();
+
+    act(() => {
+      result.current.setDepth(5);
+    });
+    act(() => {
+      result.current.submit();
+    });
+    await settle();
+    expect(api.transform).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        depth: 5,
+        senseOverrides: [{ ...CAT, synsetId: CAT_SECOND_SENSE }],
+      }),
+    );
+
+    // その見出し語の語義でない概念は、使われずに消える
+    act(() => {
+      result.current.overrideSense({ lemma: '名前', pos: 'n' }, '99999999-n');
+    });
+    await settle();
+    expect(result.current.senseOverrides).toEqual([{ ...CAT, synsetId: CAT_SECOND_SENSE }]);
+
+    act(() => {
+      result.current.setText('猫。');
+    });
+    expect(result.current.senseOverrides).toEqual([]);
+  });
+
+  it('辞書の版が変わったら、語義の指定も消して指定なしで変換し直す', async () => {
+    const api = createFakeApi();
+    const { result } = await transformed(api);
+    act(() => {
+      result.current.overrideSense(CAT, CAT_SECOND_SENSE);
+    });
+    await settle();
+
+    const response = transformResponse('猫と名前。', 3);
+    api.transform.mockResolvedValueOnce({
+      ...response,
+      meta: { ...response.meta, dictionaryVersion: '2027.01.0' },
+    });
+    act(() => {
+      result.current.submit();
+    });
+    await settle();
+    await settle();
+
+    expect(result.current.senseOverrides).toEqual([]);
+    expect(api.transform).toHaveBeenLastCalledWith({ text: '猫と名前。', depth: 3 });
+    expect(MAX_SENSE_OVERRIDES).toBe(200);
   });
 });

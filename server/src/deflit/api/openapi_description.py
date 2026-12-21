@@ -62,11 +62,18 @@ DESCRIPTION: Final = f"""
 `"3"`・`3.0`・`true`・`null` は400 |
 | `excludedLemmas` | 省略できる。`{{"lemma", "pos"}}` の配列で{limits.MAX_EXCLUDED_LEMMAS}個まで。\
 `lemma` は1〜{limits.MAX_LEMMA_CHARS}文字、`pos` は `n`・`v`・`a`。形式が違えば400 |
+| `senseOverrides` | 省略できる。`{{"lemma", "pos", "synsetId"}}` の配列で\
+{limits.MAX_SENSE_OVERRIDES}個まで。`synsetId` は `^[0-9]{{8}}-[nva]$`。形式が違えば400 |
 
 - 決まった項目以外の項目は無視します
 - `excludedLemmas` の見出し語は、どの段に現れても置き換えません(`status` は `excluded`)。
   区切りの `lemma` と `pos` をそのまま渡してください。辞書に無い見出し語は使わず、
   `meta.ignoredExcludedLemmas` で知らせます(400にはしません)
+- `senseOverrides` の見出し語は、どの段に現れても指定の語義の定義文で置き換えます。使える語義は
+  `POST /api/v1/senses`(本文 `{{"lemma", "pos"}}`)で取れます。自動では選ばれない語義
+  (`autoSelectable` が false)も指定できます。辞書に無い見出し語や、その見出し語の語義でない
+  概念は使わず、`meta.ignoredSenseOverrides` で知らせます。`excludedLemmas` の見出し語への指定は
+  使いません(除外が優先)
 - `Content-Type` は `application/json` にしてください。本文は1MBまでです
 - 誤りが複数ある場合は、最初に見つかった1つだけを返します(本文の大きさ → JSONの形式と
   `text` の型 → `depth` → `text` の中身の順)
@@ -83,7 +90,7 @@ DESCRIPTION: Final = f"""
 | `INVALID_REQUEST` | 400 | JSONの形式や型が違う、単独のサロゲートを含む、イベントの形式が違う |
 | `PAYLOAD_TOO_LARGE` | 413 | 本文が1MBを超える |
 | `RATE_LIMITED` | 429 | 利用制限を超えた、または変換が混み合っている |
-| `LEMMA_NOT_FOUND` | 404 | 語義の一覧で、見出し語が辞書に無い(語義の一覧は今後提供) |
+| `LEMMA_NOT_FOUND` | 404 | 語義の一覧で、見出し語が辞書に無い |
 | `SERVICE_STARTING` | 503 | 起動中(辞書の読み込み中) |
 | `INTERNAL_ERROR` | 500 | 想定外のエラー |
 
@@ -94,7 +101,7 @@ DESCRIPTION: Final = f"""
 | 枠 | 対象 | 上限 |
 |----|------|------|
 | 変換 | `/api/v1/transform` | {limits.TRANSFORM_REQUESTS_PER_MINUTE}回/分 |
-| 語義の一覧(今後提供) | `/api/v1/senses` | {limits.SENSE_REQUESTS_PER_MINUTE}回/分 |
+| 語義の一覧 | `/api/v1/senses` | {limits.SENSE_REQUESTS_PER_MINUTE}回/分 |
 | 画面の補助 | `/api/v1/meta`、`/api/v1/events` | {limits.AUXILIARY_REQUESTS_PER_MINUTE}回/分 |
 | 生成した文字数 | `/api/v1/transform` で作った段(深さ1以上)の文字数の合計 | \
 {limits.GENERATED_CHARS_PER_MINUTE:,}文字/分 |
@@ -115,7 +122,7 @@ DESCRIPTION: Final = f"""
 無視してください。
 
 - レスポンスへの項目の追加
-- リクエストへの省略できる項目の追加(今後提供する語義の指定など)
+- リクエストへの省略できる項目の追加
 - エンドポイントの追加
 
 項目の削除・名前や意味の変更、既存のリクエストへの応答で新しい値(`status`・`pos`・エラーコード・

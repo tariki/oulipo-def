@@ -2,8 +2,7 @@
 """POST /api/v1/transform のリクエストとレスポンス(機能設計書「変換リクエストとレスポンス」)。
 
 S+7との違い: mode・n の代わりに depth。レスポンスは段(stages)と区切り(segments)。
-P1の置き換えない指定(excludedLemmas)は F6 で受け付ける。語義の指定(senseOverrides)は、
-提供するまで知らない項目として無視する。
+P1の置き換えない指定(excludedLemmas。F6)と語義の指定(senseOverrides。F7)を受け付ける。
 """
 
 from typing import Annotated, Literal
@@ -37,7 +36,10 @@ class LemmaKey(CamelModel):
 class SenseOverride(LemmaKey):
     """語義の指定([P1: F7])。"""
 
-    synset_id: str
+    synset_id: str = Field(
+        pattern=r"^[0-9]{8}-[nva]$",
+        description="使う概念ID(語義の一覧の synsetId)",
+    )
 
 
 class TransformRequest(CamelModel):
@@ -63,6 +65,16 @@ class TransformRequest(CamelModel):
             f"[P1: F6] 置き換えない見出し語(最大{limits.MAX_EXCLUDED_LEMMAS}個)。"
             "どの段に現れても置き換えず、状態を excluded にする。"
             "辞書に無い見出し語は使わず、meta.ignoredExcludedLemmas で知らせる"
+        ),
+    )
+    sense_overrides: list[SenseOverride] = Field(
+        default_factory=list,
+        max_length=limits.MAX_SENSE_OVERRIDES,
+        description=(
+            f"[P1: F7] 見出し語ごとに使う語義(最大{limits.MAX_SENSE_OVERRIDES}個)。どの段に現れても"
+            "その語義の定義文で置き換える。同じ見出し語への指定は後のものを使う。辞書に無い見出し語や、"
+            "その見出し語の語義でない概念は使わず、meta.ignoredSenseOverrides で知らせる。"
+            "excludedLemmas の見出し語への指定は使わない(除外が優先)"
         ),
     )
 

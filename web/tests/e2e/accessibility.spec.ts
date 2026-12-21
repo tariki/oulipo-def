@@ -64,6 +64,17 @@ test('[P1: F6] 置き換えない指定をした語の面', async ({ page }) => 
   await expectNoViolations(page);
 });
 
+test('[P1: F7] 語義の一覧を開いた面', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/');
+  await page.getByLabel('文章').fill('猫と名前。');
+  await page.getByRole('button', { name: '変換する' }).click();
+  await page.getByRole('button', { name: '猫、定義文に置き換え' }).click();
+  await expect(page.getByRole('group', { name: '語義を選び直す' })).toBeVisible();
+
+  await expectNoViolations(page);
+});
+
 test('エラー', async ({ page }) => {
   await mockApi(page, { transformStatus: 500 });
   await page.goto('/');

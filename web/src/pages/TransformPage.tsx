@@ -7,7 +7,7 @@ import {
   toEventErrorCode,
   trackEvent,
 } from '../analytics/trackEvent';
-import type { LemmaKey, TransformResponse, WordSegment } from '../api/types';
+import type { LemmaKey, SenseOverride, TransformResponse, WordSegment } from '../api/types';
 import { CopyButton } from '../components/CopyButton';
 import { DepthInput, isValidDepth } from '../components/DepthInput';
 import { ErrorBoundary } from '../components/ErrorBoundary';
@@ -20,13 +20,16 @@ import { StageTabs } from '../components/StageTabs';
 import { StatusBanner } from '../components/StatusBanner';
 import { TextInput } from '../components/TextInput';
 import { TransformButton } from '../components/TransformButton';
+import type { SensePickerState } from '../components/SensePicker';
 import { WordDetail } from '../components/WordDetail';
 import { statusDescriptionOf } from '../components/WordToken';
 import { useApiClient } from '../hooks/apiClientContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { type SensesState, useSenses } from '../hooks/useSenses';
 import { useStageSelection } from '../hooks/useStageSelection';
 import {
   MAX_EXCLUDED_LEMMAS,
+  MAX_SENSE_OVERRIDES,
   type SettledTransform,
   type TransformState,
   useTransform,
@@ -41,6 +44,7 @@ import {
   TEXT_CHANGED_MESSAGE,
   errorMessage,
   firstStageTooLongMessage,
+  sensesErrorMessage,
 } from './messages';
 import styles from './TransformPage.module.css';
 
@@ -184,6 +188,26 @@ export function TransformPage() {
     },
     [result, shownVersion],
   );
+  // [P1: F7] 選んだ見出し語の語義の一覧。置き換えない指定をした語では取らない(除外が優先)
+  const sensesLemma = detail !== undefined && !detail.isExcluded ? detail.lemma : undefined;
+  const { state: senses, retry: retrySenses } = useSenses(sensesLemma, shownVersion ?? '');
+  const { overrideSense, senseOverrides } = transform;
+  const handleSelectSense = useCallback(
+    (synsetId: string) => {
+      if (detail?.lemma !== undefined) {
+        overrideSense(detail.lemma, synsetId);
+      }
+    },
+    [detail, overrideSense],
+  );
+  const pickerState = toPickerState(senses);
+  // 選び直した語義は、変換し直している間も選んだ状態にする(S+7と同じ)
+  const selectedSynsetId =
+    detail?.lemma === undefined
+      ? undefined
+      : (senseOverrides.find(
+          (key) => key.lemma === detail.lemma?.lemma && key.pos === detail.lemma.pos,
+        )?.synsetId ?? detail.synsetId);
   // [P1: F6] 選んだ見出し語の置き換えない指定を切り替える(すぐ変換し直す)
   const { toggleExclusion, excludedLemmas } = transform;
   const handleToggleExclusion = useCallback(() => {
@@ -306,6 +330,22 @@ export function TransformPage() {
                     onToggle: handleToggleExclusion,
                   }
             }
+            senses={
+              pickerState === null
+                ? undefined
+                : {
+                    state: pickerState,
+                    selectedSynsetId,
+                    isBusy: isLoading,
+                    unavailableReason: senseUnavailableReasonOf(
+                      isInputValid,
+                      senseOverrides,
+                      detail.lemma,
+                    ),
+                    onSelect: handleSelectSense,
+                    onRetry: retrySenses,
+                  }
+            }
             headingRef={detailHeading}
             onClose={handleCloseDetail}
           />
@@ -397,6 +437,38 @@ interface Detail {
   /** [P1: F6] 置き換えない指定の対象の見出し語。 */
   lemma: LemmaKey | undefined;
   isExcluded: boolean;
+  /** [P1: F7] その語(まとまりなら元の語)で使った語義。置き換えた語だけが持つ。 */
+  synsetId: string | undefined;
+}
+
+/**
+ * 語義を選び直せない理由([P1: F7])。指定はいまの入力で変換し直すため、入力欄が正しくなければ
+ * 選べない。まだ指定していない見出し語は、指定が上限(200個)なら足せない。
+ */
+function senseUnavailableReasonOf(
+  isInputValid: boolean,
+  overrides: readonly SenseOverride[],
+  lemma: LemmaKey | undefined,
+): string | undefined {
+  if (!isInputValid) {
+    return '入力欄の文章か深さを直すと、語義を選び直せます';
+  }
+  const isOverridden = overrides.some((key) => key.lemma === lemma?.lemma && key.pos === lemma.pos);
+  return !isOverridden && overrides.length >= MAX_SENSE_OVERRIDES
+    ? '語義の指定は200個までです'
+    : undefined;
+}
+
+/** 語義の一覧の取得の状態を、表示に要る形にする(取らない語は null)。 */
+function toPickerState(senses: SensesState): SensePickerState | null {
+  switch (senses.status) {
+    case 'idle':
+      return null;
+    case 'error':
+      return { status: 'error', message: sensesErrorMessage(senses.error) };
+    default:
+      return senses;
+  }
 }
 
 /** 見出しに入れる、まとまりの先頭の文字数。 */
@@ -451,6 +523,7 @@ function resolveDetail(
   const common = {
     lemma: word.lemma === undefined ? undefined : { lemma: word.lemma, pos: word.pos },
     isExcluded: word.status === 'excluded',
+    synsetId: word.synsetId,
   };
   if (selection.prefersChunk && word.status === 'replaced') {
     const target: LineageTarget = { kind: 'chunk', depth: shownDepth, origin: word.wordIndex };

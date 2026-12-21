@@ -25,7 +25,7 @@ from deflit.api.middleware.request_logging import RequestLoggingMiddleware
 from deflit.api.middleware.security_headers import SecurityHeadersMiddleware
 from deflit.api.middleware.startup_gate import StartupGateMiddleware
 from deflit.api.openapi_description import DESCRIPTION, tidy_openapi
-from deflit.api.routers import docs, events, health, meta, transform
+from deflit.api.routers import docs, events, health, meta, senses, transform
 from deflit.api.static_files import SpaStaticFiles, has_built_web
 from deflit.composition import build_app_services
 from deflit.config import Settings, load_settings
@@ -96,6 +96,7 @@ def create_app(
     for router in (
         health.router,
         transform.router,
+        senses.router,
         meta.router,
         events.router,
         docs.router,
@@ -162,6 +163,7 @@ def _load_services(settings: Settings) -> Services:
         transform=built.transform,
         meta=MetaService(built.transform.dictionary_version),
         resolver=built.resolver,
+        senses=built.senses,
     )
 
 

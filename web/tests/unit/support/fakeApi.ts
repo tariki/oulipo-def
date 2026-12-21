@@ -6,12 +6,15 @@ import { ApiError } from '../../../src/api/ApiError';
 import type {
   AnalyticsEvent,
   MetaResponse,
+  SenseListRequest,
+  SenseListResponse,
   TransformRequest,
   TransformResponse,
 } from '../../../src/api/types';
 import {
   FAKE_DICTIONARY_VERSION,
   type FakeTransformOptions,
+  fakeSenses,
   fakeTransform,
 } from '../../support/fakeTransform';
 
@@ -53,6 +56,7 @@ export interface FakeApi {
   getMeta: ReturnType<typeof vi.fn<() => Promise<MetaResponse>>>;
   transform: ReturnType<typeof vi.fn<(request: TransformRequest) => Promise<TransformResponse>>>;
   postEvent: ReturnType<typeof vi.fn<(event: AnalyticsEvent) => Promise<void>>>;
+  getSenses: ReturnType<typeof vi.fn<(request: SenseListRequest) => Promise<SenseListResponse>>>;
 }
 
 /** ApiClient の偽物。既定では meta も変換も成功する。 */
@@ -62,10 +66,17 @@ export function createFakeApi(): FakeApi {
     Promise.resolve(
       transformResponse(request.text, request.depth, {
         excludedLemmas: request.excludedLemmas ?? [],
+        senseOverrides: request.senseOverrides ?? [],
       }),
     ),
   );
   const postEvent = vi.fn<(event: AnalyticsEvent) => Promise<void>>(() => Promise.resolve());
-  const client = { getMeta, transform, postEvent } as unknown as ApiClient;
-  return { client, getMeta, transform, postEvent };
+  const getSenses = vi.fn<(request: SenseListRequest) => Promise<SenseListResponse>>((request) => {
+    const senses = fakeSenses(request.lemma);
+    return senses === undefined
+      ? Promise.reject(new ApiError('LEMMA_NOT_FOUND', { status: 404 }))
+      : Promise.resolve(senses as unknown as SenseListResponse);
+  });
+  const client = { getMeta, transform, postEvent, getSenses } as unknown as ApiClient;
+  return { client, getMeta, transform, postEvent, getSenses };
 }

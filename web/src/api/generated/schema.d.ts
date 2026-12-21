@@ -44,6 +44,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/senses': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * 見出し語が持つ語義の一覧
+     * @description 見出し語の語義を、順位の順に、定義文とその概念の見出し語つきで返す。
+     */
+    post: operations['list_senses_api_v1_senses_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/transform': {
     parameters: {
       query?: never;
@@ -188,6 +208,66 @@ export interface components {
       pageViewId: string;
     };
     /**
+     * SenseItemSchema
+     * @description 語義の1件。
+     */
+    SenseItemSchema: {
+      /**
+       * Autoselectable
+       * @description 自動で選ばれる語義か。置換先から除外する語を定義文に含むなら false(指定すれば使える)
+       */
+      autoSelectable: boolean;
+      /**
+       * Definition
+       * @description 定義文(変換で差し込むのと同じ、先頭の文)
+       */
+      definition: string;
+      /**
+       * Lemmas
+       * @description その概念の日本語の見出し語
+       */
+      lemmas: string[];
+      /**
+       * Rank
+       * @description 語義の順位(0が最もよく使われる語義)
+       */
+      rank: number;
+      /** Synsetid */
+      synsetId: string;
+    };
+    /**
+     * SenseListRequest
+     * @description 語義の一覧のリクエスト。型の自動変換はしない。
+     */
+    SenseListRequest: {
+      /**
+       * Lemma
+       * @description 見出し語の表記(1〜100文字)。区切りの lemma をそのまま渡す(表記の完全一致で引く)
+       */
+      lemma: string;
+      /**
+       * Pos
+       * @description 品詞(n: 名詞、v: 動詞、a: 形容詞)。区切りの pos
+       * @enum {string}
+       */
+      pos: 'n' | 'v' | 'a';
+    };
+    /**
+     * SenseListResponse
+     * @description 見出し語の語義の一覧(rank の順)。
+     */
+    SenseListResponse: {
+      /** Lemma */
+      lemma: string;
+      /**
+       * Pos
+       * @enum {string}
+       */
+      pos: 'n' | 'v' | 'a';
+      /** Senses */
+      senses: components['schemas']['SenseItemSchema'][];
+    };
+    /**
      * SenseOverride
      * @description 語義の指定([P1: F7])。
      */
@@ -203,7 +283,10 @@ export interface components {
        * @enum {string}
        */
       pos: 'n' | 'v' | 'a';
-      /** Synsetid */
+      /**
+       * Synsetid
+       * @description 使う概念ID(語義の一覧の synsetId)
+       */
       synsetId: string;
     };
     /**
@@ -385,6 +468,11 @@ export interface components {
        */
       excludedLemmas?: components['schemas']['LemmaKey'][];
       /**
+       * Senseoverrides
+       * @description [P1: F7] 見出し語ごとに使う語義(最大200個)。どの段に現れてもその語義の定義文で置き換える。同じ見出し語への指定は後のものを使う。辞書に無い見出し語や、その見出し語の語義でない概念は使わず、meta.ignoredSenseOverrides で知らせる。excludedLemmas の見出し語への指定は使わない(除外が優先)
+       */
+      senseOverrides?: components['schemas']['SenseOverride'][];
+      /**
        * Text
        * @description 1〜2,000文字(Unicodeのコードポイント数)
        */
@@ -561,6 +649,75 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['MetaResponse'];
+        };
+      };
+      /** @description 利用制限を超えた(Retry-After の秒数後に再試行する) */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description 起動中(Retry-After の秒数後に再試行する) */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  list_senses_api_v1_senses_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SenseListRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SenseListResponse'];
+        };
+      };
+      /** @description lemma が無い・空・100文字を超える、pos が n・v・a 以外 */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description 見出し語が辞書に無い(LEMMA_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description 本文が1MBを超える */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
         };
       };
       /** @description 利用制限を超えた(Retry-After の秒数後に再試行する) */

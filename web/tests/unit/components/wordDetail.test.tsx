@@ -152,6 +152,37 @@ describe('WordDetail', () => {
     expect(onToggle).toHaveBeenCalledTimes(1);
   });
 
+  it('[P1: F7] 語義の一覧を出し、選ぶと onSelect を呼ぶ', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    render(
+      <WordDetail
+        title="選んだ語: 猫"
+        description=""
+        lineage={[]}
+        senses={{
+          state: {
+            status: 'success',
+            senses: [
+              { synsetId: '1-n', rank: 0, definition: '一', lemmas: ['猫'], autoSelectable: true },
+              { synsetId: '2-n', rank: 1, definition: '二', lemmas: ['猫'], autoSelectable: true },
+            ],
+          },
+          selectedSynsetId: '1-n',
+          isBusy: false,
+          onSelect,
+          onRetry: vi.fn(),
+        }}
+        headingRef={createRef()}
+        onClose={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getByRole('radio', { name: '猫二' }));
+
+    expect(onSelect).toHaveBeenCalledWith('2-n');
+  });
+
   it('閉じるボタンと、面の中の Esc で閉じる', async () => {
     const user = userEvent.setup();
     const { onClose } = renderDetail();
