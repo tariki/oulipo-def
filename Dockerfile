@@ -77,5 +77,8 @@ ENV PATH=/app/server/.venv/bin:$PATH \
 EXPOSE 8000
 
 # ホスティング先が渡す PORT で待ち受ける。シェルで PORT を展開し、exec で uvicorn を PID 1 にする
-# (停止のシグナル SIGTERM を uvicorn が直接受け取るため)
-CMD ["sh", "-c", "exec uvicorn --factory deflit.app:create_app --host 0.0.0.0 --port \"$PORT\" --no-access-log"]
+# (停止のシグナル SIGTERM を uvicorn が直接受け取るため)。
+# --no-proxy-headers: 接続元は、アプリが X-Forwarded-For の末尾から DEFLIT_TRUSTED_PROXY_HOPS 番目を使って
+# 決める(docs/architecture.md「利用制限」)。Uvicorn の既定は、127.0.0.1 からの接続で X-Forwarded-For の
+# 先頭(偽装されうる)を接続元に書き換えるため止める(S+7との違い。手元の確認で見つけた)
+CMD ["sh", "-c", "exec uvicorn --factory deflit.app:create_app --host 0.0.0.0 --port \"$PORT\" --no-access-log --no-proxy-headers"]

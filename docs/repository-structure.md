@@ -394,7 +394,7 @@ S+7と同じものを置き、中で使う名前(パッケージ名、辞書の�
 | `generate-api-types.sh` | `export-openapi.py` の出力から、openapi-typescript で `web/src/api/generated/schema.d.ts` を作る |
 | `generate-licenses.sh` | Python(実行時の依存関係のみ)とnpm(画面に含まれる依存関係のみ)のライセンス一覧と、各パッケージのライセンスファイル(LICENSE・NOTICEなど)の全文を `licenses/generated/` に作る。中で `list-python-licenses.py`(`importlib.metadata`)と `list-npm-licenses.mjs`(`npm ls` と各パッケージの `package.json`)を使う |
 | `dev.sh` | 開発時にサーバー(Uvicorn)と画面(Viteの開発サーバー)を同時に起動する |
-| `check-deployment.sh` | デプロイした版をURLだけで確かめる。辞書の読み込み後の変換とスナップショットとの一致、画面のCSP、`X-Forwarded-For` の先頭を偽装しても利用制限を回避できないこと |
+| `check-deployment.sh` | デプロイした版をURLだけで確かめる。辞書の読み込み後の変換とスナップショットとの一致、語義の一覧、画面のCSP、`X-Forwarded-For` の先頭を偽装しても利用制限を回避できないこと |
 | `smoke-test-image.sh` | Dockerのイメージを起動し、`PORT` での待ち受け、辞書の読み込み後の変換、画面のCSP、root以外での実行、要らないもの(`wnjpn.db`・Node.js・辞書ビルダー・uv)が無いこと、1GB以下を確かめる(`docker.yml` と、Dockerのあるホスト側で使う) |
 | `check.sh` | リント、整形の確認、型チェック、依存の向きの検査、ユニット・統合テストとカバレッジ、画面のビルド、ShellCheckをまとめて実行する(内容は開発ガイドライン「手元で確かめることとCI」) |
 
@@ -473,7 +473,7 @@ docs/
 ├── repository-structure.md
 ├── development-guidelines.md
 ├── glossary.md
-└── deploy.md                  # デプロイ手順書(最初の公開の作業で作る)
+└── deploy.md                  # デプロイ手順書(Cloud Runへの手作業のデプロイ。費用の上限とログの保持期間の設定を含む)
 ```
 
 ## S+7からの流用
