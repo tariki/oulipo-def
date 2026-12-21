@@ -1,5 +1,5 @@
 // 流用元: oulipo-s-7@b2c3771 web/src/pages/TransformPage.tsx
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   charsBucketOf,
@@ -7,7 +7,7 @@ import {
   toEventErrorCode,
   trackEvent,
 } from '../analytics/trackEvent';
-import type { TransformResponse } from '../api/types';
+import type { TransformResponse, WordSegment } from '../api/types';
 import { CopyButton } from '../components/CopyButton';
 import { DepthInput, isValidDepth } from '../components/DepthInput';
 import { ErrorBoundary } from '../components/ErrorBoundary';
@@ -20,10 +20,13 @@ import { StageTabs } from '../components/StageTabs';
 import { StatusBanner } from '../components/StatusBanner';
 import { TextInput } from '../components/TextInput';
 import { TransformButton } from '../components/TransformButton';
+import { WordDetail } from '../components/WordDetail';
+import { statusDescriptionOf } from '../components/WordToken';
 import { useApiClient } from '../hooks/apiClientContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useStageSelection } from '../hooks/useStageSelection';
 import { type SettledTransform, type TransformState, useTransform } from '../hooks/useTransform';
+import { type LineageItem, type LineageTarget, buildLineage } from '../stages/buildLineage';
 import { countChars } from '../text/countChars';
 import {
   EMPTY_TEXT_MESSAGE,
@@ -58,6 +61,9 @@ export function TransformPage() {
     trackEvent(client, { event: 'page_view', pageViewId });
   }, [client, pageViewId]);
 
+  // [P1: F5] 選んだまとまり・語。辞書の版も覚える(版が変わると番号が別の語を指しうるため)
+  const [selection, setSelection] = useState<Selection | null>(null);
+
   const handleSettled = useCallback(
     (settled: SettledTransform) => {
       transformSeq.current += 1;
@@ -79,6 +85,8 @@ export function TransformPage() {
           ...meta.firstStage,
         });
       } else {
+        // 結果が消えるため、選んだものも忘れる(次の結果で面が急に開かないように)
+        setSelection(null);
         trackEvent(client, {
           ...common,
           success: false,
@@ -118,6 +126,68 @@ export function TransformPage() {
   );
   const stage = useStageSelection(result, handleFirstView);
 
+  // 選んだ語の面。選べる結果(変換し直している間の直前の結果を含む)の、表示中の段で解決する
+  const detailResult = isSelectable ? result : undefined;
+  // 系譜を組み立てるのは、結果・段・選んだものが変わったときだけ(描画のたびに数万の区切りを探さない)
+  const detail = useMemo(
+    () =>
+      selection === null || detailResult === undefined
+        ? undefined
+        : resolveDetail(detailResult, stage.depth, selection),
+    [selection, detailResult, stage.depth],
+  );
+  const detailHeading = useRef<HTMLHeadingElement>(null);
+  const isFocusRequested = useRef(false);
+  // 選んだものが、選べる結果の中で解決できなくなったら(辞書の版が変わった、新しい結果で表示中の段が
+  // 変わった、要素が無い)、忘れる。隠したまま残すと、後で別の結果で急に面が開くため。
+  // 面は選ぶ操作(handleSelect。フォーカスの要求も立て直す)でしか開かないため、要求は残っても害が無い
+  if (selection !== null && detailResult !== undefined && detail === undefined) {
+    setSelection(null);
+  }
+  const shownVersion = result?.meta.dictionaryVersion;
+  const handleSelect = useCallback(
+    (target: LineageTarget) => {
+      if (shownVersion === undefined) {
+        return;
+      }
+      isFocusRequested.current = true;
+      setSelection({ target, dictionaryVersion: shownVersion });
+    },
+    [shownVersion],
+  );
+  // 面を開いたら、面の見出しにフォーカスを移す(同じものを選び直したときも)
+  useEffect(() => {
+    if (isFocusRequested.current && detail !== undefined) {
+      isFocusRequested.current = false;
+      detailHeading.current?.focus();
+    }
+  }, [detail, selection]);
+  // 閉じたら、選んでいた要素にフォーカスを戻す
+  const handleCloseDetail = useCallback(() => {
+    const target = selection?.target;
+    setSelection(null);
+    if (target !== undefined) {
+      focusTarget(target);
+    }
+  }, [selection]);
+  // 段を切り替えたら閉じる(選んだ要素が表示されなくなるため)
+  const { select: selectStage } = stage;
+  const handleSelectDepth = useCallback(
+    (depth: number) => {
+      setSelection(null);
+      selectStage(depth);
+    },
+    [selectStage],
+  );
+  const { setText: setTransformText } = transform;
+  const handleTextChange = useCallback(
+    (value: string) => {
+      setSelection(null);
+      setTransformText(value);
+    },
+    [setTransformText],
+  );
+
   const shownDepth = stage.depth;
   const handleCopy = useCallback(() => {
     trackEvent(client, { event: 'copy', pageViewId, transformSeq: shownSeq, depth: shownDepth });
@@ -134,7 +204,7 @@ export function TransformPage() {
       </p>
       <main className={styles.main}>
         <Panel title="入力" tone="input">
-          <TextInput value={text} maxChars={MAX_CHARS} onChange={transform.setText} />
+          <TextInput value={text} maxChars={MAX_CHARS} onChange={handleTextChange} />
           <div className={styles.controls}>
             <DepthInput
               value={depth}
@@ -175,10 +245,20 @@ export function TransformPage() {
               depth={stage.depth}
               isStale={isStale}
               isSelectable={isSelectable}
-              onSelectDepth={stage.select}
+              onSelectDepth={handleSelectDepth}
+              onSelect={handleSelect}
               onCopy={handleCopy}
             />
           </ErrorBoundary>
+        )}
+        {detail !== undefined && (
+          <WordDetail
+            title={detail.title}
+            description={detail.description}
+            lineage={detail.lineage}
+            headingRef={detailHeading}
+            onClose={handleCloseDetail}
+          />
         )}
       </main>
     </div>
@@ -191,6 +271,7 @@ interface ResultAreaProps {
   isStale: boolean;
   isSelectable: boolean;
   onSelectDepth: (depth: number) => void;
+  onSelect: (target: LineageTarget) => void;
   onCopy: () => void;
 }
 
@@ -201,6 +282,7 @@ function ResultArea({
   isStale,
   isSelectable,
   onSelectDepth,
+  onSelect,
   onCopy,
 }: ResultAreaProps) {
   const { meta, stages } = result;
@@ -233,9 +315,87 @@ function ResultArea({
         isStale={isStale}
         isSelectable={isSelectable}
         actions={isStale ? undefined : <CopyButton text={shown.text} onCopy={onCopy} />}
+        onSelect={onSelect}
       />
     </>
   );
+}
+
+/**
+ * 選んだまとまり・語([P1: F5])。段の深さと要素の番号で持つ(同じ文章なら、深さを変えて変換し直しても
+ * 浅い段は同じになるため)。F6・F7 で指定による再変換を足すときに、見出し語(表記と品詞)で持つ形に
+ * 変える(機能設計書「選んだ語の面」)。
+ */
+interface Selection {
+  target: LineageTarget;
+  dictionaryVersion: string;
+}
+
+/** 選んだ語の面に出すもの。 */
+interface Detail {
+  title: string;
+  description: string;
+  lineage: LineageItem[];
+}
+
+/** 見出しに入れる、まとまりの先頭の文字数。 */
+const TITLE_HEAD_CHARS = 20;
+
+function wordIn(result: TransformResponse, depth: number, wordIndex: number) {
+  return result.stages[depth]?.segments.find(
+    (segment): segment is WordSegment => segment.type === 'word' && segment.wordIndex === wordIndex,
+  );
+}
+
+/**
+ * 選んだものを、表示中の結果・段で解決する。辞書の版が違う、表示中の段の要素でない、要素が
+ * 見つからないときは undefined(面を出さない)。
+ */
+function resolveDetail(
+  result: TransformResponse,
+  shownDepth: number,
+  selection: Selection,
+): Detail | undefined {
+  const { target } = selection;
+  if (selection.dictionaryVersion !== result.meta.dictionaryVersion) {
+    return undefined;
+  }
+  const lineage = buildLineage(result.stages, target);
+  if (target.kind === 'chunk') {
+    const original = wordIn(result, target.depth - 1, target.origin);
+    const definition = lineage.at(-1);
+    if (
+      target.depth !== shownDepth ||
+      original === undefined ||
+      definition?.kind !== 'definition'
+    ) {
+      return undefined;
+    }
+    const characters = Array.from(definition.text);
+    const head =
+      characters.length > TITLE_HEAD_CHARS
+        ? `${characters.slice(0, TITLE_HEAD_CHARS).join('')}…`
+        : definition.text;
+    return {
+      title: `選んだまとまり: ${head}`,
+      description: `元の語: ${original.lemma ?? original.text}`,
+      lineage,
+    };
+  }
+  const word = wordIn(result, target.depth, target.wordIndex);
+  if (target.depth !== shownDepth - 1 || word === undefined) {
+    return undefined;
+  }
+  return { title: `選んだ語: ${word.text}`, description: statusDescriptionOf(word), lineage };
+}
+
+/** 結果の中の、選んでいた要素にフォーカスを移す(無ければ何もしない)。 */
+function focusTarget(target: LineageTarget) {
+  const selector =
+    target.kind === 'chunk'
+      ? `[data-token][data-origin="${String(target.origin)}"]`
+      : `[data-token][data-word-index="${String(target.wordIndex)}"]`;
+  document.querySelector<HTMLElement>(`#${RESULT_ID} ${selector}`)?.focus();
 }
 
 /** 結果ごとの番号(ErrorBoundary を結果ごとに作り直すための key)。 */

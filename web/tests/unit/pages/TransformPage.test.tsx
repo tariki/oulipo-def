@@ -265,6 +265,112 @@ describe('TransformPage', () => {
     expect(screen.getByLabelText('文章')).toHaveValue(TEXT);
   });
 
+  it('[P1: F5] まとまりを選ぶと系譜の面を開いて見出しにフォーカスし、Esc で閉じて元に戻る', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await transformText(user);
+    await user.click(await screen.findByRole('tab', { name: /^深さ2 · / }));
+
+    const chunk = screen.getByRole('button', { name: '生きて動く生き物、元の語は動物' });
+    await user.click(chunk);
+
+    const detail = screen.getByRole('region', { name: '選んだまとまり: 生きて動く生き物' });
+    expect(within(detail).getByRole('heading', { level: 2 })).toHaveFocus();
+    expect(within(detail).getByText('元の語: 動物')).toBeInTheDocument();
+    expect(
+      within(within(detail).getByRole('region', { name: '系譜' }))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      '猫(原文)',
+      '定義文(猫)ネコ科の動物(深さ1)',
+      '動物(深さ1)',
+      '定義文(動物)生きて動く生き物(深さ2)',
+    ]);
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('region', { name: /^選んだまとまり/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '生きて動く生き物、元の語は動物' })).toHaveFocus();
+  });
+
+  it('[P1: F5] 前の段の語を選ぶと、その語の系譜と状態の説明を出す。閉じるで元に戻る', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await transformText(user);
+    await user.click(await screen.findByRole('tab', { name: /^深さ2 · / }));
+
+    await user.click(screen.getByRole('button', { name: '動物、定義文に置き換え' }));
+
+    const detail = screen.getByRole('region', { name: '選んだ語: 動物' });
+    expect(within(detail).getByText('定義文に置き換え')).toBeInTheDocument();
+    expect(within(detail).getAllByRole('listitem')).toHaveLength(3);
+    await user.click(within(detail).getByRole('button', { name: '閉じる' }));
+    expect(screen.getByRole('button', { name: '動物、定義文に置き換え' })).toHaveFocus();
+  });
+
+  it('[P1: F5] 段を切り替える・本文を編集する・変換に失敗すると、面を閉じる', async () => {
+    const user = userEvent.setup();
+    const api = renderPage();
+    await transformText(user);
+    const openDetail = async () => {
+      await user.click(await screen.findByRole('button', { name: 'ネコ科の動物、元の語は猫' }));
+      expect(screen.getByRole('region', { name: /^選んだまとまり/ })).toBeInTheDocument();
+    };
+
+    await openDetail();
+    await user.click(screen.getByRole('tab', { name: /^深さ2 · / }));
+    expect(screen.queryByRole('region', { name: /^選んだまとまり/ })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: /^深さ1 · / }));
+    await openDetail();
+    api.transform.mockRejectedValueOnce(new ApiError('NETWORK_ERROR'));
+    await user.click(screen.getByRole('button', { name: '変換する' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: /^選んだまとまり/ })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '変換する' }));
+    await openDetail();
+    await user.type(screen.getByLabelText('文章'), '!');
+    expect(screen.queryByRole('region', { name: /^選んだまとまり/ })).not.toBeInTheDocument();
+  });
+
+  it('[P1: F5] 辞書の版が変わった結果が届いたら面を閉じ、後の結果でも開き直さない', async () => {
+    const user = userEvent.setup();
+    const api = renderPage();
+    await transformText(user);
+    await user.click(await screen.findByRole('button', { name: 'ネコ科の動物、元の語は猫' }));
+    expect(screen.getByRole('region', { name: /^選んだまとまり/ })).toBeInTheDocument();
+
+    const newer = transformResponse(TEXT, 3);
+    newer.meta.dictionaryVersion = '2027.01.0';
+    api.transform.mockResolvedValueOnce(newer);
+    await user.click(screen.getByRole('button', { name: '変換する' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('region', { name: /^選んだまとまり/ })).not.toBeInTheDocument();
+    });
+
+    // 元の版の結果に戻っても、選んだものは忘れている
+    await user.click(screen.getByRole('button', { name: '変換する' }));
+    expect(await screen.findByRole('tab', { name: /^深さ3 · / })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: /^選んだまとまり/ })).not.toBeInTheDocument();
+  });
+
+  it('[P1: F5] 同じ文章で深さを変えて変換し直しても、選んだものの面を保つ', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await transformText(user);
+    await user.click(await screen.findByRole('button', { name: 'ネコ科の動物、元の語は猫' }));
+
+    await user.clear(screen.getByLabelText('深さ'));
+    await user.type(screen.getByLabelText('深さ'), '5');
+    await user.click(screen.getByRole('button', { name: '変換する' }));
+
+    expect(await screen.findByRole('tab', { name: /^深さ5 · / })).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: '選んだまとまり: ネコ科の動物' }),
+    ).toBeInTheDocument();
+  });
+
   it('準備中は知らせ、押した変換を保持する', async () => {
     const user = userEvent.setup();
     const api = createFakeApi();

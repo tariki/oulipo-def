@@ -2,6 +2,7 @@
 import { type ReactNode, type RefObject, useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import type { TransformResponse } from '../api/types';
+import type { LineageTarget } from '../stages/buildLineage';
 import { groupChunks, previousItems, wordsByIndex } from '../stages/groupChunks';
 import { splitParagraphs } from '../stages/splitParagraphs';
 import { Panel } from './Panel';
@@ -24,6 +25,8 @@ interface StageCompareViewProps {
   isSelectable: boolean;
   /** 表示中の段の見出しの横に置くもの(コピーのボタン)。 */
   actions?: ReactNode;
+  /** [P1] まとまり・語を選んだ(クリック・タップ・Enter・Space)。選んだ語の面を開く。 */
+  onSelect?: (target: LineageTarget) => void;
 }
 
 /** 表示中のツールチップ(結果の領域の中の位置)。 */
@@ -155,6 +158,7 @@ export function StageCompareView({
   isStale,
   isSelectable,
   actions,
+  onSelect,
 }: StageCompareViewProps) {
   const current = result.stages[depth];
   const previous = result.stages[depth - 1];
@@ -174,6 +178,13 @@ export function StageCompareView({
   const tooltipId = useId();
   const tooltipRef = useRef<HTMLDivElement>(null);
   const [tooltip, setTooltip] = useState<Tooltip | null>(null);
+  // 選ぶ操作の通知先(イベントを付け直さないよう ref から読む)。どちらの段の要素かは depth から決める
+  const selectListener = useRef(onSelect);
+  const depthRef = useRef(depth);
+  useEffect(() => {
+    selectListener.current = onSelect;
+    depthRef.current = depth;
+  }, [onSelect, depth]);
   useRovingTokens(currentRef, [currentParagraphs, isSelectable]);
   useRovingTokens(previousRef, [previousParagraphs, isSelectable]);
 
@@ -268,12 +279,22 @@ export function StageCompareView({
         close();
       }
     };
+    const select = (token: HTMLElement) => {
+      const { origin, wordIndex } = token.dataset;
+      const shown = depthRef.current;
+      if (origin !== undefined) {
+        selectListener.current?.({ kind: 'chunk', depth: shown, origin: Number(origin) });
+      } else if (wordIndex !== undefined) {
+        selectListener.current?.({ kind: 'word', depth: shown - 1, wordIndex: Number(wordIndex) });
+      }
+    };
     const handleClick = (event: MouseEvent) => {
-      // タップでも出す(閉じるのは Esc とフォーカスが外れたとき)
+      // タップでも出す(閉じるのは Esc とフォーカスが外れたとき)。選んだ語の面も開く
       const token = tokenOf(event.target);
       if (token !== null) {
         dismissed = null;
         open(token);
+        select(token);
       }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -289,6 +310,7 @@ export function StageCompareView({
         event.preventDefault();
         dismissed = null;
         open(token);
+        select(token);
       } else if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
         if (moveFocus(token, event.key === 'ArrowRight' ? 1 : -1)) {
           event.preventDefault();
