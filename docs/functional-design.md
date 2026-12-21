@@ -621,7 +621,7 @@ class TransformService:
     def dictionary_version(self) -> str: ...
 ```
 
-- 見出し語の指定(表記と品詞)から `lemma_id` への変換と、使えない指定の振り分けはルーターの手前のサービス(`RequestResolver.resolve_excluded`。`services/request_resolver.py`)で行う(「8. 除外と語義の指定の検証」)。`RequestResolver` は `TransformService` と同じ変換用辞書を使うため、`composition.build_app_services` が1回だけ読み込んで両方を作る(2026-12-21)
+- 見出し語の指定(表記と品詞)から `lemma_id` への変換と、使えない指定の振り分けはルーターの手前のサービス(`RequestResolver.resolve_excluded`・`resolve_overrides`。`services/request_resolver.py`)で行う(「8. 除外と語義の指定の検証」)。`RequestResolver`・`SenseService` は `TransformService` と同じ変換用辞書を使うため、`composition.build_app_services` が1回だけ読み込んですべてを作る(2026-12-21)
 
 #### WordExtractor
 
@@ -1183,6 +1183,9 @@ class TransformResult:
 | `senseOverrides` の概念が、その見出し語の語義でない | 使わず `ignoredSenseOverrides` に入れる |
 | 同じ見出し語への重複した指定 | 除外は1つとして扱う。語義の指定は、配列で後のものを使う |
 | 除外した見出し語への語義の指定 | 除外が優先される。`ignoredSenseOverrides` には入れない |
+
+- 同じ見出し語への語義の指定が重なったとき、「後のものを使う」は使える指定の中で後のもの。使えない指定(その見出し語の語義でない概念)は、前に使える指定があっても `ignoredSenseOverrides` に入れ、前の指定を使う(2026-12-21)。画面は見出し語ごとに1つしか送らない
+- 画面では、除外を指定しても同じ見出し語の語義の指定は消さない(除外が優先されるため結果は変わらない)。除外を外すと、前に選び直した語義で変換し直す(2026-12-21)
 
 ## ユースケース図
 

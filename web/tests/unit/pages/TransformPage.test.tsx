@@ -8,6 +8,7 @@ import { ApiError } from '../../../src/api/ApiError';
 import { ApiClientProvider } from '../../../src/hooks/apiClientContext';
 import { errorMessage, firstStageTooLongMessage } from '../../../src/pages/messages';
 import { TransformPage } from '../../../src/pages/TransformPage';
+import { CAT_SECOND_SENSE } from '../../support/fakeTransform';
 import { type FakeApi, createFakeApi, transformResponse } from '../support/fakeApi';
 
 function renderPage(api: FakeApi = createFakeApi()) {
@@ -444,6 +445,63 @@ describe('TransformPage', () => {
     await user.type(screen.getByLabelText('文章'), '!');
     await user.click(screen.getByRole('button', { name: '変換する' }));
     expect(api.transform).toHaveBeenLastCalledWith({ text: `${TEXT}!`, depth: 2 });
+  });
+
+  it('[P1: F7] 置き換えた語の語義を選び直すと、次の段から変わり、深さを変えても保つ', async () => {
+    const user = userEvent.setup();
+    const api = renderPage();
+    await transformText(user);
+    await user.click(await screen.findByRole('button', { name: 'ネコ科の動物、元の語は猫' }));
+
+    const detail = screen.getByRole('region', { name: '選んだまとまり: ネコ科の動物' });
+    const group = await within(detail).findByRole('group', { name: '語義を選び直す' });
+    expect(within(group).getByRole('radio', { name: '猫ネコ科の動物' })).toBeChecked();
+    await user.click(
+      within(group).getByRole('radio', {
+        name: '猫三味線を弾く芸者自動では選ばれない語義(選べば使えます)',
+      }),
+    );
+
+    expect(api.transform).toHaveBeenLastCalledWith({
+      text: TEXT,
+      depth: 3,
+      senseOverrides: [{ lemma: '猫', pos: 'n', synsetId: CAT_SECOND_SENSE }],
+    });
+    // 深さ0(原文)は変わらず、深さ1の猫の定義文が変わる。面は新しいまとまりのまま開いている
+    expect(
+      await screen.findByRole('region', { name: '選んだまとまり: 三味線を弾く芸者' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /^猫三味線を弾く芸者/ })).toBeChecked();
+    expect(api.getSenses).toHaveBeenCalledTimes(1);
+
+    await user.clear(screen.getByLabelText('深さ'));
+    await user.type(screen.getByLabelText('深さ'), '2');
+    await user.click(screen.getByRole('button', { name: '変換する' }));
+    expect(api.transform).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        depth: 2,
+        senseOverrides: [{ lemma: '猫', pos: 'n', synsetId: CAT_SECOND_SENSE }],
+      }),
+    );
+  });
+
+  it('[P1: F7] 置き換えない指定をした語には語義の一覧を出さない。一覧を取れなければ理由を出し、取り直せる', async () => {
+    const user = userEvent.setup();
+    const api = createFakeApi();
+    api.getSenses.mockRejectedValueOnce(new ApiError('NETWORK_ERROR'));
+    renderPage(api);
+    await transformText(user);
+    await user.click(await screen.findByRole('button', { name: '猫、定義文に置き換え' }));
+
+    expect(
+      await screen.findByText('通信に失敗しました。もう一度お試しください'),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'もう一度読み込む' }));
+    expect(await screen.findByRole('group', { name: '語義を選び直す' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'この見出し語は置き換えない' }));
+    await screen.findByRole('button', { name: '置き換える(指定を外す)' });
+    expect(screen.queryByRole('group', { name: '語義を選び直す' })).not.toBeInTheDocument();
   });
 
   it('準備中は知らせ、押した変換を保持する', async () => {

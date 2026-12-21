@@ -30,6 +30,7 @@ def small_services(small_dictionary: SmallDictionary) -> Services:
         transform=built.transform,
         meta=MetaService(built.transform.dictionary_version),
         resolver=built.resolver,
+        senses=built.senses,
     )
 
 

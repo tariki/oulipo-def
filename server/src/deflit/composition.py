@@ -14,6 +14,7 @@ from deflit.repositories.dictionary_repository import DictionaryRepository
 from deflit.services.inflector import Inflector
 from deflit.services.request_resolver import RequestResolver
 from deflit.services.sense_selector import SenseSelector
+from deflit.services.sense_service import SenseService
 from deflit.services.stage_expander import StageExpander
 from deflit.services.transform_service import TransformService
 from deflit.services.word_extractor import WordExtractor
@@ -25,19 +26,20 @@ class AppServices:
 
     transform: TransformService
     resolver: RequestResolver
+    senses: SenseService
 
 
 def build_app_services(
     dictionary_path: Path, max_concurrency: int = TRANSFORM_MAX_CONCURRENCY
 ) -> AppServices:
-    """変換用辞書を1回だけ読み込み、変換処理と見出し語の指定の解決を組み立てる([P1] F6)。
+    """変換用辞書を1回だけ読み込み、変換処理・見出し語の指定の解決・語義の一覧を組み立てる。
 
     Args:
         dictionary_path: 変換用辞書(deflit-dict.sqlite)のパス。
         max_concurrency: 変換の同時実行の数。
 
     Returns:
-        変換処理と見出し語の指定の解決。
+        変換処理、見出し語の指定の解決([P1] F6・F7)、語義の一覧([P1] F7)。
 
     Raises:
         FileNotFoundError: 変換用辞書が無いとき。
@@ -47,6 +49,7 @@ def build_app_services(
     return AppServices(
         transform=_build_transform(repository, max_concurrency),
         resolver=RequestResolver(repository),
+        senses=SenseService(repository),
     )
 
 

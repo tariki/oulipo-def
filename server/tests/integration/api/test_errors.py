@@ -42,6 +42,21 @@ def _error(response: Any) -> dict[str, Any]:
         ({"text": "猫", "excludedLemmas": [{"lemma": 1, "pos": "n"}]}, "INVALID_REQUEST"),
         ({"text": "猫", "excludedLemmas": [{"lemma": "猫"}]}, "INVALID_REQUEST"),
         ({"text": "猫", "excludedLemmas": None}, "INVALID_REQUEST"),
+        # [P1: F7] senseOverrides
+        ({"text": "猫", "senseOverrides": [{"lemma": "猫", "pos": "n"}]}, "INVALID_REQUEST"),
+        (
+            {"text": "猫", "senseOverrides": [{"lemma": "猫", "pos": "n", "synsetId": "x"}]},
+            "INVALID_REQUEST",
+        ),
+        (
+            {
+                "text": "猫",
+                "senseOverrides": [
+                    {"lemma": f"語{i}", "pos": "n", "synsetId": "00000000-n"} for i in range(201)
+                ],
+            },
+            "INVALID_REQUEST",
+        ),
         (
             {"text": "猫", "excludedLemmas": [{"lemma": f"語{i}", "pos": "n"} for i in range(201)]},
             "INVALID_REQUEST",
@@ -73,18 +88,12 @@ def test_first_error_in_documented_order(client: TestClient, body: object, code:
 
 
 def test_unknown_fields_are_ignored(client: TestClient) -> None:
-    # 新しい項目を足した版の画面が古いサーバーを呼んでも動くように(まだ無い P1 の項目も含む)
-    body = {
-        "text": "猫",
-        "depth": 1,
-        "senseOverrides": [{"lemma": "猫", "pos": "n", "synsetId": "00000000-n"}],
-        "x": 1,
-    }
+    # 新しい項目を足した版の画面が古いサーバーを呼んでも動くように
+    body = {"text": "猫", "depth": 1, "lastStageOnly": True, "x": 1}
 
     response = client.post("/api/v1/transform", json=body)
 
     assert response.status_code == 200
-    assert response.json()["meta"]["ignoredSenseOverrides"] == []
 
 
 def test_200_excluded_lemmas_are_accepted(client: TestClient) -> None:

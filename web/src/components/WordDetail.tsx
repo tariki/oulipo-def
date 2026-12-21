@@ -3,6 +3,7 @@ import { type Ref, useEffect, useRef } from 'react';
 
 import type { LineageItem } from '../stages/buildLineage';
 import { LineagePanel } from './LineagePanel';
+import { SensePicker, type SensePickerState } from './SensePicker';
 import styles from './WordDetail.module.css';
 
 /** [P1: F6] 置き換えない指定の操作。 */
@@ -22,6 +23,20 @@ export interface ExclusionControl {
   onToggle: () => void;
 }
 
+/** [P1: F7] 語義の選び直し。 */
+export interface SenseControl {
+  /** 語義の一覧の取得の状態。 */
+  state: SensePickerState;
+  /** いま使っている語義(選び直した語義、無ければその語の語義)。 */
+  selectedSynsetId: string | undefined;
+  /** 変換中。選び直しを受け付けない。 */
+  isBusy: boolean;
+  /** 選び直せない理由(語義の指定が上限に達した、入力欄が正しくない)。 */
+  unavailableReason?: string;
+  onSelect: (synsetId: string) => void;
+  onRetry: () => void;
+}
+
 interface WordDetailProps {
   /** 面の見出し(「選んだ語: 猫」「選んだまとまり: ネコ科の動物」)。 */
   title: string;
@@ -30,14 +45,16 @@ interface WordDetailProps {
   lineage: readonly LineageItem[];
   /** [P1: F6] 置き換えない指定。見出し語のある語のときだけ渡す。 */
   exclusion?: ExclusionControl;
+  /** [P1: F7] 語義の選び直し。置き換えない指定をした語には渡さない(除外が優先)。 */
+  senses?: SenseControl;
   /** 面を開いたときにフォーカスを移す見出し。 */
   headingRef: Ref<HTMLHeadingElement>;
   onClose: () => void;
 }
 
 /**
- * 選んだ語の面([P1] F5〜F7)。系譜(F5)と、置き換えない指定(F6)を置く。語義の選び直し(F7)は、
- * その作業で足す。結果の下に置く。面の中の Esc で閉じる(フォーカスは画面が元の要素に戻す)。
+ * 選んだ語の面([P1] F5〜F7)。置き換えない指定(F6)、語義の選び直し(F7)、系譜(F5)を置く。
+ * 結果の下に置く。面の中の Esc で閉じる(フォーカスは画面が元の要素に戻す)。
  * S+7との違い: 置換経路の代わりに系譜。指定は見出し語単位。見出しと説明は画面が作って渡す。
  */
 export function WordDetail({
@@ -45,6 +62,7 @@ export function WordDetail({
   description,
   lineage,
   exclusion,
+  senses,
   headingRef,
   onClose,
 }: WordDetailProps) {
@@ -78,6 +96,16 @@ export function WordDetail({
       </div>
       {description !== '' && <p className={styles.description}>{description}</p>}
       {exclusion !== undefined && <ExclusionToggle control={exclusion} />}
+      {senses !== undefined && (
+        <SensePicker
+          state={senses.state}
+          selectedSynsetId={senses.selectedSynsetId}
+          isBusy={senses.isBusy}
+          unavailableReason={senses.unavailableReason}
+          onSelect={senses.onSelect}
+          onRetry={senses.onRetry}
+        />
+      )}
       {lineage.length > 0 && <LineagePanel items={lineage} />}
     </section>
   );

@@ -7,6 +7,7 @@ type Schemas = components['schemas'];
 
 export type TransformRequest = Schemas['TransformRequest'];
 export type LemmaKey = Schemas['LemmaKey'];
+export type SenseOverride = Schemas['SenseOverride'];
 export type TransformResponse = Schemas['TransformResponse'];
 export type TransformMeta = Schemas['TransformMeta'];
 export type Stage = Schemas['Stage'];
@@ -17,6 +18,11 @@ export type TextSegment = Schemas['TextSegment'];
 export type WordSegment = Schemas['WordSegment'];
 export type WordStatus = WordSegment['status'];
 export type PartOfSpeech = WordSegment['pos'];
+
+// 語義の一覧([P1: F7])
+export type SenseListRequest = Schemas['SenseListRequest'];
+export type SenseListResponse = Schemas['SenseListResponse'];
+export type SenseItem = Schemas['SenseItemSchema'];
 
 export type MetaResponse = Schemas['MetaResponse'];
 export type ErrorResponse = Schemas['ErrorResponse'];
