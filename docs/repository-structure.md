@@ -174,7 +174,7 @@ server/src/deflit/
 
 #### composition.py
 
-**役割**: 変換処理の部品を組み立てる関数(`build_transform_service(dictionary_path)` など)。`app.py`、辞書ビルダーの品質の報告、`tools/analysis/` の計測スクリプトが同じ組み立てを使い、同時実行数や辞書のバージョンの渡し方がずれないようにする(このアプリで追加。S+7は `app.py` と品質の報告で別に組み立てていた)
+**役割**: 変換処理の部品を組み立てる関数(`build_transform_service(dictionary_path)`。Web API 用には、変換用辞書を1回だけ読み込んで変換処理と `RequestResolver` を作る `build_app_services`)。`app.py`、辞書ビルダーの品質の報告、`tools/analysis/` の計測スクリプトが同じ組み立てを使い、同時実行数や辞書のバージョンの渡し方がずれないようにする(このアプリで追加。S+7は `app.py` と品質の報告で別に組み立てていた)
 
 **依存関係**: `services/`、`repositories/`、`adapters/`(`sudachi_tokenizer.py` を含む)、`domain/`。`api/`・`config.py` には依存しない(パスなどは引数で受け取る)
 

@@ -34,6 +34,18 @@ def _error(response: Any) -> dict[str, Any]:
         # 本文がオブジェクトでない
         ([], "INVALID_REQUEST"),
         ("猫", "INVALID_REQUEST"),
+        # [P1: F6] excludedLemmas(機能設計書「8. 除外と語義の指定の検証」)
+        ({"text": "猫", "excludedLemmas": {"lemma": "猫", "pos": "n"}}, "INVALID_REQUEST"),
+        ({"text": "猫", "excludedLemmas": [{"lemma": "", "pos": "n"}]}, "INVALID_REQUEST"),
+        ({"text": "猫", "excludedLemmas": [{"lemma": "猫" * 101, "pos": "n"}]}, "INVALID_REQUEST"),
+        ({"text": "猫", "excludedLemmas": [{"lemma": "猫", "pos": "r"}]}, "INVALID_REQUEST"),
+        ({"text": "猫", "excludedLemmas": [{"lemma": 1, "pos": "n"}]}, "INVALID_REQUEST"),
+        ({"text": "猫", "excludedLemmas": [{"lemma": "猫"}]}, "INVALID_REQUEST"),
+        ({"text": "猫", "excludedLemmas": None}, "INVALID_REQUEST"),
+        (
+            {"text": "猫", "excludedLemmas": [{"lemma": f"語{i}", "pos": "n"} for i in range(201)]},
+            "INVALID_REQUEST",
+        ),
     ],
 )
 def test_invalid_body_is_400(client: TestClient, body: object, code: str) -> None:
@@ -61,13 +73,27 @@ def test_first_error_in_documented_order(client: TestClient, body: object, code:
 
 
 def test_unknown_fields_are_ignored(client: TestClient) -> None:
-    # 新しい項目を足した版の画面が古いサーバーを呼んでも動くように(P1の項目も含む)
-    body = {"text": "猫", "depth": 1, "excludedLemmas": [{"lemma": "猫", "pos": "n"}], "x": 1}
+    # 新しい項目を足した版の画面が古いサーバーを呼んでも動くように(まだ無い P1 の項目も含む)
+    body = {
+        "text": "猫",
+        "depth": 1,
+        "senseOverrides": [{"lemma": "猫", "pos": "n", "synsetId": "00000000-n"}],
+        "x": 1,
+    }
 
     response = client.post("/api/v1/transform", json=body)
 
     assert response.status_code == 200
-    assert response.json()["meta"]["ignoredExcludedLemmas"] == []
+    assert response.json()["meta"]["ignoredSenseOverrides"] == []
+
+
+def test_200_excluded_lemmas_are_accepted(client: TestClient) -> None:
+    keys = [{"lemma": f"語{i}", "pos": "n"} for i in range(200)]
+
+    response = client.post("/api/v1/transform", json={"text": "猫", "excludedLemmas": keys})
+
+    assert response.status_code == 200
+    assert len(response.json()["meta"]["ignoredExcludedLemmas"]) == 200
 
 
 def test_non_json_content_type_is_invalid_request(client: TestClient) -> None:

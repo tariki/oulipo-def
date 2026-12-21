@@ -5,23 +5,49 @@ import type { LineageItem } from '../stages/buildLineage';
 import { LineagePanel } from './LineagePanel';
 import styles from './WordDetail.module.css';
 
+/** [P1: F6] 置き換えない指定の操作。 */
+export interface ExclusionControl {
+  /** 指定の対象の見出し語(すべての段に当てはまることを書く)。 */
+  lemma: string;
+  isExcluded: boolean;
+  /** 指定が上限(200個)に達していて、足せない。 */
+  isLimitReached: boolean;
+  /**
+   * 入力欄の文章か深さが正しくなく、変換し直せない(指定はいまの入力で変換し直すため)。
+   * 変換ボタンと同じ条件。
+   */
+  isInputInvalid: boolean;
+  /** 変換中。操作を受け付けない(フォーカスは失わせない)。 */
+  isBusy: boolean;
+  onToggle: () => void;
+}
+
 interface WordDetailProps {
   /** 面の見出し(「選んだ語: 猫」「選んだまとまり: ネコ科の動物」)。 */
   title: string;
   /** 選んだものの説明(元の語、置き換えなかった理由など)。 */
   description: string;
   lineage: readonly LineageItem[];
+  /** [P1: F6] 置き換えない指定。見出し語のある語のときだけ渡す。 */
+  exclusion?: ExclusionControl;
   /** 面を開いたときにフォーカスを移す見出し。 */
   headingRef: Ref<HTMLHeadingElement>;
   onClose: () => void;
 }
 
 /**
- * 選んだ語の面([P1] F5〜F7)。いまは系譜(F5)を置く。置き換えない指定(F6)と語義の選び直し(F7)は、
- * それぞれの作業で足す。結果の下に置く。面の中の Esc で閉じる(フォーカスは画面が元の要素に戻す)。
- * S+7との違い: 置換経路の代わりに系譜。見出しと説明は画面が作って渡す。
+ * 選んだ語の面([P1] F5〜F7)。系譜(F5)と、置き換えない指定(F6)を置く。語義の選び直し(F7)は、
+ * その作業で足す。結果の下に置く。面の中の Esc で閉じる(フォーカスは画面が元の要素に戻す)。
+ * S+7との違い: 置換経路の代わりに系譜。指定は見出し語単位。見出しと説明は画面が作って渡す。
  */
-export function WordDetail({ title, description, lineage, headingRef, onClose }: WordDetailProps) {
+export function WordDetail({
+  title,
+  description,
+  lineage,
+  exclusion,
+  headingRef,
+  onClose,
+}: WordDetailProps) {
   const sectionRef = useRef<HTMLElement>(null);
   // 面の中で Esc を押したら閉じる(面の中のどの部品にフォーカスがあっても)
   useEffect(() => {
@@ -51,7 +77,44 @@ export function WordDetail({ title, description, lineage, headingRef, onClose }:
         </button>
       </div>
       {description !== '' && <p className={styles.description}>{description}</p>}
+      {exclusion !== undefined && <ExclusionToggle control={exclusion} />}
       {lineage.length > 0 && <LineagePanel items={lineage} />}
     </section>
   );
+}
+
+/** 置き換えない指定の切り替え。指定は見出し語単位で、すべての段に当てはまる(機能設計書「選んだ語の面」)。 */
+function ExclusionToggle({ control }: { control: ExclusionControl }) {
+  const { lemma, isExcluded, isLimitReached, isInputInvalid, isBusy, onToggle } = control;
+  const isUnavailable = isBusy || isLimitReached || isInputInvalid;
+  return (
+    <div className={styles.actions}>
+      <button
+        type="button"
+        className={styles.toggle}
+        aria-disabled={isUnavailable}
+        aria-describedby="exclusion-note"
+        onClick={() => {
+          if (!isUnavailable) {
+            onToggle();
+          }
+        }}
+      >
+        {isExcluded ? '置き換える(指定を外す)' : 'この見出し語は置き換えない'}
+      </button>
+      <p id="exclusion-note" className={styles.note}>
+        {noteOf(control, lemma)}
+      </p>
+    </div>
+  );
+}
+
+function noteOf(control: ExclusionControl, lemma: string): string {
+  if (control.isInputInvalid) {
+    return '入力欄の文章か深さを直すと、指定を変えられます';
+  }
+  if (control.isLimitReached) {
+    return '置き換えない指定は200個までです';
+  }
+  return `この指定は、すべての段の「${lemma}」に当てはまります`;
 }

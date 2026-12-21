@@ -6,6 +6,7 @@ import type { components } from './generated/schema';
 type Schemas = components['schemas'];
 
 export type TransformRequest = Schemas['TransformRequest'];
+export type LemmaKey = Schemas['LemmaKey'];
 export type TransformResponse = Schemas['TransformResponse'];
 export type TransformMeta = Schemas['TransformMeta'];
 export type Stage = Schemas['Stage'];

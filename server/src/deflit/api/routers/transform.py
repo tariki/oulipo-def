@@ -13,6 +13,7 @@ from deflit.api.dependencies import Services, check_generated_chars, get_service
 from deflit.api.middleware.rate_limiter import RateLimiter
 from deflit.api.schemas.errors import ErrorResponse
 from deflit.api.schemas.transform import (
+    LemmaKey,
     Stage,
     StageCounts,
     TextSegment,
@@ -24,6 +25,7 @@ from deflit.api.schemas.transform import (
 )
 from deflit.domain import limits
 from deflit.services import response_builder
+from deflit.services.request_resolver import LemmaRef
 
 router = APIRouter()
 
@@ -59,7 +61,11 @@ def transform(
     log = {"depth": body.depth, "chars": len(body.text)}
     request.state.transform_log = log
     service = services.transform
-    result = service.transform(body.text, body.depth)
+    # [P1: F6] 見出し語の指定を番号に直す。辞書に無い指定は使わず、meta で知らせる
+    exclusions = services.resolver.resolve_excluded(
+        [LemmaRef(key.lemma, key.pos) for key in body.excluded_lemmas]
+    )
+    result = service.transform(body.text, body.depth, excluded=exclusions.lemma_ids)
     # 生成した文字数は変換の後に記録する(次の変換の受付で判定する)
     limiter: RateLimiter = request.app.state.rate_limiter
     limiter.record_generated(rate_limit_key(request), result.generated_chars)
@@ -90,8 +96,10 @@ def transform(
                 cannot_inflect_count=first.cannot_inflect_count,
                 inflectable_count=first.inflectable_count,
             ),
-            # F6・F7 を提供するまでは常に空(機能設計書「APIの互換性」)
-            ignored_excluded_lemmas=[],
+            ignored_excluded_lemmas=[
+                LemmaKey(lemma=ref.surface, pos=ref.pos) for ref in exclusions.ignored
+            ],
+            # F7 を提供するまでは常に空(機能設計書「APIの互換性」)
             ignored_sense_overrides=[],
             dictionary_version=meta.dictionary_version,
             attribution=meta.attribution,

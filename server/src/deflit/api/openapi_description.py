@@ -60,8 +60,13 @@ DESCRIPTION: Final = f"""
 空白だけの文字列、単独のサロゲートを含む文字列は400 |
 | `depth` | JSONの整数 {limits.DEPTH_MIN}〜{limits.DEPTH_MAX}。省略時は{limits.DEFAULT_DEPTH}。 \
 `"3"`・`3.0`・`true`・`null` は400 |
+| `excludedLemmas` | 省略できる。`{{"lemma", "pos"}}` の配列で{limits.MAX_EXCLUDED_LEMMAS}個まで。\
+`lemma` は1〜{limits.MAX_LEMMA_CHARS}文字、`pos` は `n`・`v`・`a`。形式が違えば400 |
 
 - 決まった項目以外の項目は無視します
+- `excludedLemmas` の見出し語は、どの段に現れても置き換えません(`status` は `excluded`)。
+  区切りの `lemma` と `pos` をそのまま渡してください。辞書に無い見出し語は使わず、
+  `meta.ignoredExcludedLemmas` で知らせます(400にはしません)
 - `Content-Type` は `application/json` にしてください。本文は1MBまでです
 - 誤りが複数ある場合は、最初に見つかった1つだけを返します(本文の大きさ → JSONの形式と
   `text` の型 → `depth` → `text` の中身の順)
@@ -110,7 +115,7 @@ DESCRIPTION: Final = f"""
 無視してください。
 
 - レスポンスへの項目の追加
-- リクエストへの省略できる項目の追加(今後提供する、置き換えない見出し語・語義の指定など)
+- リクエストへの省略できる項目の追加(今後提供する語義の指定など)
 - エンドポイントの追加
 
 項目の削除・名前や意味の変更、既存のリクエストへの応答で新しい値(`status`・`pos`・エラーコード・

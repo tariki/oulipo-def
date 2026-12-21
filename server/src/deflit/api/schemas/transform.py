@@ -2,7 +2,8 @@
 """POST /api/v1/transform のリクエストとレスポンス(機能設計書「変換リクエストとレスポンス」)。
 
 S+7との違い: mode・n の代わりに depth。レスポンスは段(stages)と区切り(segments)。
-P1の除外(excludedLemmas)・語義の指定(senseOverrides)は、提供するまで知らない項目として無視する。
+P1の置き換えない指定(excludedLemmas)は F6 で受け付ける。語義の指定(senseOverrides)は、
+提供するまで知らない項目として無視する。
 """
 
 from typing import Annotated, Literal
@@ -18,6 +19,25 @@ from deflit.domain.transform import TruncationReason, WordStatus
 # 単独のサロゲート(U+D800〜U+DFFF)。JSONの \ud800 のような書き方で送れてしまう
 _SURROGATE_MIN = 0xD800
 _SURROGATE_MAX = 0xDFFF
+
+
+class LemmaKey(CamelModel):
+    """見出し語の指定([P1: F6])。"""
+
+    lemma: str = Field(
+        min_length=1,
+        max_length=limits.MAX_LEMMA_CHARS,
+        description=(
+            f"見出し語の表記(1〜{limits.MAX_LEMMA_CHARS}文字)。区切りの lemma をそのまま渡す"
+        ),
+    )
+    pos: WordPos = Field(description="品詞(n: 名詞、v: 動詞、a: 形容詞)。区切りの pos")
+
+
+class SenseOverride(LemmaKey):
+    """語義の指定([P1: F7])。"""
+
+    synset_id: str
 
 
 class TransformRequest(CamelModel):
@@ -36,6 +56,15 @@ class TransformRequest(CamelModel):
         le=limits.DEPTH_MAX,
         description=f"{limits.DEPTH_MIN}〜{limits.DEPTH_MAX}のJSONの整数。省略時は{limits.DEFAULT_DEPTH}",
     )
+    excluded_lemmas: list[LemmaKey] = Field(
+        default_factory=list,
+        max_length=limits.MAX_EXCLUDED_LEMMAS,
+        description=(
+            f"[P1: F6] 置き換えない見出し語(最大{limits.MAX_EXCLUDED_LEMMAS}個)。"
+            "どの段に現れても置き換えず、状態を excluded にする。"
+            "辞書に無い見出し語は使わず、meta.ignoredExcludedLemmas で知らせる"
+        ),
+    )
 
     @field_validator("text")
     @classmethod
@@ -46,19 +75,6 @@ class TransformRequest(CamelModel):
         if text == "" or text.isspace():
             raise PydanticCustomError("text_empty", "text is empty")
         return text
-
-
-class LemmaKey(CamelModel):
-    """見出し語の指定([P1: F6])。"""
-
-    lemma: str
-    pos: WordPos
-
-
-class SenseOverride(LemmaKey):
-    """語義の指定([P1: F7])。"""
-
-    synset_id: str
 
 
 # 応答は response_model_exclude_unset=True で返す(区切りの lemma・origin などを、値があるときだけ

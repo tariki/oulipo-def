@@ -7,7 +7,7 @@ import {
   toEventErrorCode,
   trackEvent,
 } from '../analytics/trackEvent';
-import type { TransformResponse, WordSegment } from '../api/types';
+import type { LemmaKey, TransformResponse, WordSegment } from '../api/types';
 import { CopyButton } from '../components/CopyButton';
 import { DepthInput, isValidDepth } from '../components/DepthInput';
 import { ErrorBoundary } from '../components/ErrorBoundary';
@@ -25,7 +25,12 @@ import { statusDescriptionOf } from '../components/WordToken';
 import { useApiClient } from '../hooks/apiClientContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useStageSelection } from '../hooks/useStageSelection';
-import { type SettledTransform, type TransformState, useTransform } from '../hooks/useTransform';
+import {
+  MAX_EXCLUDED_LEMMAS,
+  type SettledTransform,
+  type TransformState,
+  useTransform,
+} from '../hooks/useTransform';
 import { type LineageItem, type LineageTarget, buildLineage } from '../stages/buildLineage';
 import { countChars } from '../text/countChars';
 import {
@@ -48,7 +53,7 @@ const EMPTY_TEXT_ID = 'empty-text-message';
 /**
  * 変換画面。フックと部品をつなぎ、解析のイベントを送る。
  * S+7との違い: モードとNの代わりに深さ。結果は段のタブと、前の段・表示中の段の2つのパネル。
- * 選んだ語の面(F5〜F7)は、それぞれの作業で足す。
+ * 選んだ語の面は、系譜(F5)と置き換えない指定(F6)。語義の選び直し(F7)は、その作業で足す。
  */
 export function TransformPage() {
   useDocumentTitle();
@@ -61,8 +66,11 @@ export function TransformPage() {
     trackEvent(client, { event: 'page_view', pageViewId });
   }, [client, pageViewId]);
 
-  // [P1: F5] 選んだまとまり・語。辞書の版も覚える(版が変わると番号が別の語を指しうるため)
+  // [P1: F5・F6] 選んだまとまり・語。見出し語と辞書の版も覚える(指定による変換し直しで段の中身が
+  // 変わっても同じ見出し語を選んだままにし、版が変わったら忘れるため)
   const [selection, setSelection] = useState<Selection | null>(null);
+  // [P1: F6] 指定の変更で変換し直した結果(表示していた段を保ち、stage_view を送らない)
+  const [specResult, setSpecResult] = useState<TransformResponse | null>(null);
 
   const handleSettled = useCallback(
     (settled: SettledTransform) => {
@@ -77,6 +85,7 @@ export function TransformPage() {
       };
       if (settled.ok) {
         setShownSeq(seq);
+        setSpecResult(settled.trigger === 'spec' ? settled.response : null);
         const { meta } = settled.response;
         trackEvent(client, {
           ...common,
@@ -124,7 +133,11 @@ export function TransformPage() {
     },
     [client, pageViewId, shownSeq],
   );
-  const stage = useStageSelection(result, handleFirstView);
+  const stage = useStageSelection(
+    result,
+    handleFirstView,
+    result !== undefined && result === specResult,
+  );
 
   // 選んだ語の面。選べる結果(変換し直している間の直前の結果を含む)の、表示中の段で解決する
   const detailResult = isSelectable ? result : undefined;
@@ -144,17 +157,40 @@ export function TransformPage() {
   if (selection !== null && detailResult !== undefined && detail === undefined) {
     setSelection(null);
   }
+  // 古い結果になったら(変換中に入力を変えたときなど)忘れる。次の変換で面が急に開かないように
+  if (selection !== null && result !== undefined && !isSelectable) {
+    setSelection(null);
+  }
   const shownVersion = result?.meta.dictionaryVersion;
   const handleSelect = useCallback(
     (target: LineageTarget) => {
-      if (shownVersion === undefined) {
+      const word =
+        result === undefined
+          ? undefined
+          : target.kind === 'chunk'
+            ? wordIn(result, target.depth - 1, target.origin)
+            : wordIn(result, target.depth, target.wordIndex);
+      if (shownVersion === undefined || word === undefined) {
         return;
       }
       isFocusRequested.current = true;
-      setSelection({ target, dictionaryVersion: shownVersion });
+      setSelection({
+        depth: target.kind === 'chunk' ? target.depth - 1 : target.depth,
+        wordIndex: word.wordIndex,
+        lemma: word.lemma === undefined ? undefined : { lemma: word.lemma, pos: word.pos },
+        prefersChunk: target.kind === 'chunk',
+        dictionaryVersion: shownVersion,
+      });
     },
-    [shownVersion],
+    [result, shownVersion],
   );
+  // [P1: F6] 選んだ見出し語の置き換えない指定を切り替える(すぐ変換し直す)
+  const { toggleExclusion, excludedLemmas } = transform;
+  const handleToggleExclusion = useCallback(() => {
+    if (detail?.lemma !== undefined) {
+      toggleExclusion(detail.lemma);
+    }
+  }, [detail, toggleExclusion]);
   // 面を開いたら、面の見出しにフォーカスを移す(同じものを選び直したときも)
   useEffect(() => {
     if (isFocusRequested.current && detail !== undefined) {
@@ -164,12 +200,12 @@ export function TransformPage() {
   }, [detail, selection]);
   // 閉じたら、選んでいた要素にフォーカスを戻す
   const handleCloseDetail = useCallback(() => {
-    const target = selection?.target;
+    const target = detail?.target;
     setSelection(null);
     if (target !== undefined) {
       focusTarget(target);
     }
-  }, [selection]);
+  }, [detail]);
   // 段を切り替えたら閉じる(選んだ要素が表示されなくなるため)
   const { select: selectStage } = stage;
   const handleSelectDepth = useCallback(
@@ -256,6 +292,20 @@ export function TransformPage() {
             title={detail.title}
             description={detail.description}
             lineage={detail.lineage}
+            exclusion={
+              detail.lemma === undefined
+                ? undefined
+                : {
+                    lemma: detail.lemma.lemma,
+                    isExcluded: detail.isExcluded,
+                    isLimitReached:
+                      !detail.isExcluded && excludedLemmas.length >= MAX_EXCLUDED_LEMMAS,
+                    // 指定はいまの入力で変換し直すため、変換ボタンと同じ条件で止める
+                    isInputInvalid: !isInputValid,
+                    isBusy: isLoading,
+                    onToggle: handleToggleExclusion,
+                  }
+            }
             headingRef={detailHeading}
             onClose={handleCloseDetail}
           />
@@ -322,20 +372,31 @@ function ResultArea({
 }
 
 /**
- * 選んだまとまり・語([P1: F5])。段の深さと要素の番号で持つ(同じ文章なら、深さを変えて変換し直しても
- * 浅い段は同じになるため)。F6・F7 で指定による再変換を足すときに、見出し語(表記と品詞)で持つ形に
- * 変える(機能設計書「選んだ語の面」)。
+ * 選んだまとまり・語([P1: F5・F6])。語(まとまりなら元の語)の段の深さ・番号・見出し語で持つ。
+ * 指定による変換し直しで段の中身が変わっても、同じ見出し語を選んだままにする(機能設計書「選んだ語の
+ * 面」。S+7は nounIndex で持つ)。
  */
 interface Selection {
-  target: LineageTarget;
+  /** 語の段の深さ(まとまりなら、元の語の段。表示中の段の1つ前)。 */
+  depth: number;
+  wordIndex: number;
+  /** 見出し語(辞書に無い語には無い)。 */
+  lemma: LemmaKey | undefined;
+  /** まとまりを選んだか(元の語が置き換わっていれば、まとまりの面を出す)。 */
+  prefersChunk: boolean;
   dictionaryVersion: string;
 }
 
 /** 選んだ語の面に出すもの。 */
 interface Detail {
+  /** 解決した要素(閉じたときにフォーカスを戻す先)。 */
+  target: LineageTarget;
   title: string;
   description: string;
   lineage: LineageItem[];
+  /** [P1: F6] 置き換えない指定の対象の見出し語。 */
+  lemma: LemmaKey | undefined;
+  isExcluded: boolean;
 }
 
 /** 見出しに入れる、まとまりの先頭の文字数。 */
@@ -347,46 +408,77 @@ function wordIn(result: TransformResponse, depth: number, wordIndex: number) {
   );
 }
 
+/** 選んだ語を、新しい結果で探す。同じ番号の語が同じ見出し語ならそれ、違えば同じ見出し語の最初の語。 */
+function findSelectedWord(
+  result: TransformResponse,
+  selection: Selection,
+): WordSegment | undefined {
+  const same = wordIn(result, selection.depth, selection.wordIndex);
+  const { lemma } = selection;
+  if (lemma === undefined) {
+    return same;
+  }
+  const isSameLemma = (word: WordSegment | undefined) =>
+    word?.lemma === lemma.lemma && word.pos === lemma.pos;
+  if (isSameLemma(same)) {
+    return same;
+  }
+  return result.stages[selection.depth]?.segments.find(
+    (segment): segment is WordSegment => segment.type === 'word' && isSameLemma(segment),
+  );
+}
+
 /**
- * 選んだものを、表示中の結果・段で解決する。辞書の版が違う、表示中の段の要素でない、要素が
- * 見つからないときは undefined(面を出さない)。
+ * 選んだものを、表示中の結果・段で解決する。辞書の版が違う、表示中の段の要素でない、語が
+ * 見つからないときは undefined(面を出さない)。まとまりを選んでいても、元の語を置き換えない指定に
+ * したら(まとまりが無くなったら)、前の段の語の面にする(指定を外せるように)。
  */
 function resolveDetail(
   result: TransformResponse,
   shownDepth: number,
   selection: Selection,
 ): Detail | undefined {
-  const { target } = selection;
-  if (selection.dictionaryVersion !== result.meta.dictionaryVersion) {
+  if (
+    selection.dictionaryVersion !== result.meta.dictionaryVersion ||
+    selection.depth !== shownDepth - 1
+  ) {
     return undefined;
   }
-  const lineage = buildLineage(result.stages, target);
-  if (target.kind === 'chunk') {
-    const original = wordIn(result, target.depth - 1, target.origin);
+  const word = findSelectedWord(result, selection);
+  if (word === undefined) {
+    return undefined;
+  }
+  const common = {
+    lemma: word.lemma === undefined ? undefined : { lemma: word.lemma, pos: word.pos },
+    isExcluded: word.status === 'excluded',
+  };
+  if (selection.prefersChunk && word.status === 'replaced') {
+    const target: LineageTarget = { kind: 'chunk', depth: shownDepth, origin: word.wordIndex };
+    const lineage = buildLineage(result.stages, target);
     const definition = lineage.at(-1);
-    if (
-      target.depth !== shownDepth ||
-      original === undefined ||
-      definition?.kind !== 'definition'
-    ) {
-      return undefined;
+    if (definition?.kind === 'definition') {
+      const characters = Array.from(definition.text);
+      const head =
+        characters.length > TITLE_HEAD_CHARS
+          ? `${characters.slice(0, TITLE_HEAD_CHARS).join('')}…`
+          : definition.text;
+      return {
+        ...common,
+        target,
+        title: `選んだまとまり: ${head}`,
+        description: `元の語: ${word.lemma ?? word.text}`,
+        lineage,
+      };
     }
-    const characters = Array.from(definition.text);
-    const head =
-      characters.length > TITLE_HEAD_CHARS
-        ? `${characters.slice(0, TITLE_HEAD_CHARS).join('')}…`
-        : definition.text;
-    return {
-      title: `選んだまとまり: ${head}`,
-      description: `元の語: ${original.lemma ?? original.text}`,
-      lineage,
-    };
   }
-  const word = wordIn(result, target.depth, target.wordIndex);
-  if (target.depth !== shownDepth - 1 || word === undefined) {
-    return undefined;
-  }
-  return { title: `選んだ語: ${word.text}`, description: statusDescriptionOf(word), lineage };
+  const target: LineageTarget = { kind: 'word', depth: selection.depth, wordIndex: word.wordIndex };
+  return {
+    ...common,
+    target,
+    title: `選んだ語: ${word.text}`,
+    description: statusDescriptionOf(word),
+    lineage: buildLineage(result.stages, target),
+  };
 }
 
 /** 結果の中の、選んでいた要素にフォーカスを移す(無ければ何もしない)。 */

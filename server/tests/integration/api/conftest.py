@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 from deflit.api.dependencies import Services
 from deflit.api.middleware.rate_limiter import RateLimiter
 from deflit.app import create_app
-from deflit.composition import build_transform_service
+from deflit.composition import build_app_services
 from deflit.config import Settings, load_settings
 from deflit.services.meta_service import MetaService
 from fixtures.sample_wordnet import SmallDictionary
@@ -25,8 +25,12 @@ from fixtures.sample_wordnet import SmallDictionary
 @pytest.fixture(scope="session")
 def small_services(small_dictionary: SmallDictionary) -> Services:
     """小さな辞書で組み立てたサービス。"""
-    transform = build_transform_service(small_dictionary.path)
-    return Services(transform=transform, meta=MetaService(transform.dictionary_version))
+    built = build_app_services(small_dictionary.path)
+    return Services(
+        transform=built.transform,
+        meta=MetaService(built.transform.dictionary_version),
+        resolver=built.resolver,
+    )
 
 
 def _fail_test(error: BaseException) -> None:

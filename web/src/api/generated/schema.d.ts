@@ -123,10 +123,14 @@ export interface components {
      * @description 見出し語の指定([P1: F6])。
      */
     LemmaKey: {
-      /** Lemma */
+      /**
+       * Lemma
+       * @description 見出し語の表記(1〜100文字)。区切りの lemma をそのまま渡す
+       */
       lemma: string;
       /**
        * Pos
+       * @description 品詞(n: 名詞、v: 動詞、a: 形容詞)。区切りの pos
        * @enum {string}
        */
       pos: 'n' | 'v' | 'a';
@@ -188,10 +192,14 @@ export interface components {
      * @description 語義の指定([P1: F7])。
      */
     SenseOverride: {
-      /** Lemma */
+      /**
+       * Lemma
+       * @description 見出し語の表記(1〜100文字)。区切りの lemma をそのまま渡す
+       */
       lemma: string;
       /**
        * Pos
+       * @description 品詞(n: 名詞、v: 動詞、a: 形容詞)。区切りの pos
        * @enum {string}
        */
       pos: 'n' | 'v' | 'a';
@@ -371,6 +379,11 @@ export interface components {
        * @default 3
        */
       depth: number;
+      /**
+       * Excludedlemmas
+       * @description [P1: F6] 置き換えない見出し語(最大200個)。どの段に現れても置き換えず、状態を excluded にする。辞書に無い見出し語は使わず、meta.ignoredExcludedLemmas で知らせる
+       */
+      excludedLemmas?: components['schemas']['LemmaKey'][];
       /**
        * Text
        * @description 1〜2,000文字(Unicodeのコードポイント数)
