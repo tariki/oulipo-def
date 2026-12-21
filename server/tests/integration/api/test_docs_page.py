@@ -20,7 +20,7 @@ def test_docs_page_has_site_header(make_app: Callable[..., FastAPI]) -> None:
     assert response.headers["Content-Type"].startswith("text/html")
     html = response.text
     assert '<header class="deflit-header">' in html
-    assert 'aria-label="定義文学メーカー">定義</a>' in html
+    assert 'aria-label="定義文学メーカー">Littérature<br>définitionnelle</a>' in html
     assert '<a href="/" class="deflit-transform">変換する</a>' in html
     assert '<a href="/about" class="deflit-about">このアプリについて</a>' in html
     assert 'href="/api/docs" class="deflit-api" aria-current="page"' in html

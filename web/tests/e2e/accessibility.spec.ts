@@ -54,6 +54,8 @@ test('このアプリについて', async ({ page }) => {
   await mockApi(page);
   await page.goto('/about');
   await expect(page.getByRole('heading', { level: 1, name: 'このアプリについて' })).toBeVisible();
+  // ライセンス全文(スクロールする領域)を開いた状態も確かめる
+  await page.getByText('日本語WordNet 1.1', { exact: true }).click();
 
   await expectNoViolations(page);
 });

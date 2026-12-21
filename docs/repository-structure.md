@@ -491,7 +491,7 @@ architecture.md「S+7のコードの流用」の方式(基準のコミット `b2
 | `s7/api/error_handlers.py`、`s7/api/schemas/errors.py`、`s7/domain/errors.py` | 同じ名前 | 変えて使う | エラーコード(`INVALID_DEPTH` を加え、`INVALID_MODE`・`INVALID_N` を除く)と `DomainError` の派生 |
 | `s7/api/routers/events.py`、`s7/api/schemas/events.py` | 同じ名前 | 変えて使う | イベントの項目(`stage_view`、`depth`、`reachedDepth`、`inflectableCount` など) |
 | `s7/api/routers/meta.py`、`s7/api/schemas/meta.py` | 同じ名前 | 変えて使う | `limits` の項目 |
-| `s7/api/routers/docs.py`、`s7/api/openapi_description.py` | 同じ名前 | 変えて使う | 見出しの帯の文字(「定義」)、全体の説明(段と `origin`・`carriedFrom`、打ち切り、生成した文字数の枠) |
+| `s7/api/routers/docs.py`、`s7/api/openapi_description.py` | 同じ名前 | 変えて使う | 見出しの帯の文字(「Littérature définitionnelle」)、全体の説明(段と `origin`・`carriedFrom`、打ち切り、生成した文字数の枠) |
 | `s7/api/routers/transform.py`・`senses.py`、`s7/api/schemas/transform.py`・`senses.py`、`s7/api/dependencies.py` | 同じ名前 | 変えて使う | 機能設計書の型。語義の一覧は `POST`。依存関数は生成した文字数の枠 |
 | `s7/app.py`、`s7/config.py` | 同じ名前 | 変えて使う | 部品の組み立てを `composition.py` に切り出す。環境変数の接頭辞 |
 | `s7/adapters/sudachi_tokenizer.py`、`s7/domain/text.py` | 同じ名前 | 変えて使う | 活用型・活用形・正規化表記を返す |

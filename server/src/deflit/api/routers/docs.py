@@ -1,7 +1,8 @@
 # 流用元: oulipo-s-7@b2c3771 server/src/s7/api/routers/docs.py
 """GET /api/docs(API仕様書)。
 
-FastAPI が作る Swagger UI の上に、画面と同じ見出しの帯(「定義」とメニュー)を付ける。
+FastAPI が作る Swagger UI の上に、画面と同じ見出しの帯を付ける
+(「Littérature définitionnelle」とメニュー)。
 API仕様書から変換画面・「このアプリについて」へ移れるようにするため
 (docs/functional-design.md「API仕様書(/api/docs)」)。
 """
@@ -24,8 +25,8 @@ body { margin: 0; }
 .deflit-inner { display: flex; flex-wrap: wrap; align-items: flex-end;
   justify-content: space-between;
   gap: 1rem; max-width: 72rem; margin: 0 auto; padding: 0 1rem; box-sizing: border-box; }
-.deflit-home { display: block; padding-top: 1rem; color: inherit; font-size: 3rem; font-weight: 700;
-  line-height: 1; text-decoration: none; }
+.deflit-home { display: block; padding-top: 1rem; color: inherit; font-size: 2rem; font-weight: 900;
+  line-height: 1; letter-spacing: -0.02em; text-decoration: none; }
 .deflit-nav { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; padding-bottom: 1rem; }
 .deflit-nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.5rem;
   color: #ffffff; text-decoration: none; border-left: 6px solid; }
@@ -46,7 +47,7 @@ body { margin: 0; }
 
 _HEADER = """<header class="deflit-header">
 <div class="deflit-band"><div class="deflit-inner">
-<a href="/" class="deflit-home" aria-label="定義文学メーカー">定義</a>
+<a href="/" class="deflit-home" aria-label="定義文学メーカー">Littérature<br>définitionnelle</a>
 <nav aria-label="ページ" class="deflit-nav">
 <a href="/" class="deflit-transform">変換する</a>
 <a href="/about" class="deflit-about">このアプリについて</a>
