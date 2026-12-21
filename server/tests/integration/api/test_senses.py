@@ -48,7 +48,8 @@ def test_invalid_body_is_400(client: TestClient, body: object) -> None:
 
 
 def test_lemma_is_not_in_url(client: TestClient) -> None:
-    # 見出し語を URL に残さない(本文で送る)。GET のクエリでは一覧を返さない
+    # 見出し語を URL に残さない(本文で送る)。GET のクエリでは一覧を返さない。画面のビルド結果を
+    # 配信しているかどうかで、405(API)か404(静的配信)になる
     response = client.get("/api/v1/senses", params={"lemma": "猫"})
 
     assert response.status_code in {404, 405}
