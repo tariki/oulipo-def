@@ -535,8 +535,9 @@ S+7と同じ構成。
 - 各ステージで取り込むファイルと `.dockerignore` は `docs/repository-structure.md`「Dockerfile」「除外設定」
 - 実行用のイメージには、`wnjpn.db`、Node.js、辞書ビルダー、開発用の依存関係、uv を入れない
 - 実行ユーザーはroot以外にする
-- ベースイメージは、タグとダイジェスト(`@sha256:...`)の両方で固定する。更新はDependabot(Dockerの更新)のプルリクエストで行う。S+7の版は `node:24.22.1-trixie-slim`、`python:3.13.17-trixie`、`python:3.13.17-slim-trixie`、`ghcr.io/astral-sh/uv:0.13.7`。Dependabot は Python を3.13、Node.js を24に留める
+- ベースイメージは、タグとダイジェスト(`@sha256:...`)の両方で固定する。更新はDependabot(Dockerの更新)のプルリクエストで行う。最初の版はS+7の `Dockerfile` と同じ `node:24.22.2-trixie-slim`、`python:3.13.17-trixie`、`python:3.13.17-slim-trixie`、`ghcr.io/astral-sh/uv:0.13.10`(2026-12-21)。Dependabot は Python を3.13、Node.js を24に留める
 - 確認: `.github/workflows/docker.yml` がイメージをビルドし、`scripts/smoke-test-image.sh` で起動して確かめる(`PORT` での待ち受け、辞書の読み込み後の変換、画面のCSP、root以外での実行、要らないものが無いこと、1GB以下)。Dev ContainerにはDockerが無いため、イメージの確認はCIで行う
+- 2026-12-21の計測(CIの `docker.yml`、GitHubのホスト型ランナー): ビルドは約1分(日本語WordNetの取得と辞書のビルドを含む)、イメージは595MB、起動から `/readyz` が200になるまで2秒
 
 ### CI/CD(GitHub Actions)
 

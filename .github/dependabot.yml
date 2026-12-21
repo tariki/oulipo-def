@@ -71,5 +71,21 @@ updates:
         patterns: ["*"]
         update-types: [minor, patch]
 
-  # Dockerfile のベースイメージ(package-ecosystem: docker)は、Dockerfile を作る作業で足す
-  # (対象のファイルが無いと Dependabot が失敗するため)
+  # Dockerfile のベースイメージ(タグとダイジェストで固定している。docs/architecture.md「コンテナのビルド」)
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    commit-message:
+      prefix: build
+    ignore:
+      # Python は pyproject.toml の requires-python(3.13)、Node.js は LTS の 24 に合わせる
+      - dependency-name: python
+        versions: [">=3.14"]
+      - dependency-name: node
+        versions: [">=25"]
+    groups:
+      images:
+        patterns: ["*"]
