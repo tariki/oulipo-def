@@ -59,7 +59,11 @@ export interface FakeApi {
 export function createFakeApi(): FakeApi {
   const getMeta = vi.fn<() => Promise<MetaResponse>>(() => Promise.resolve(META));
   const transform = vi.fn<(request: TransformRequest) => Promise<TransformResponse>>((request) =>
-    Promise.resolve(transformResponse(request.text, request.depth)),
+    Promise.resolve(
+      transformResponse(request.text, request.depth, {
+        excludedLemmas: request.excludedLemmas ?? [],
+      }),
+    ),
   );
   const postEvent = vi.fn<(event: AnalyticsEvent) => Promise<void>>(() => Promise.resolve());
   const client = { getMeta, transform, postEvent } as unknown as ApiClient;

@@ -76,6 +76,82 @@ describe('WordDetail', () => {
     expect(screen.queryByRole('paragraph')).not.toBeInTheDocument();
   });
 
+  it('[P1: F6] 置き換えない指定を切り替える。変換中・上限では受け付けない', async () => {
+    const user = userEvent.setup();
+    const onToggle = vi.fn();
+    const control = {
+      lemma: '猫',
+      isExcluded: false,
+      isLimitReached: false,
+      isInputInvalid: false,
+      isBusy: false,
+      onToggle,
+    };
+    const { rerender } = render(
+      <WordDetail
+        title="選んだ語: 猫"
+        description=""
+        lineage={[]}
+        exclusion={control}
+        headingRef={createRef()}
+        onClose={vi.fn()}
+      />,
+    );
+    const button = screen.getByRole('button', { name: 'この見出し語は置き換えない' });
+    expect(button).toHaveAccessibleDescription('この指定は、すべての段の「猫」に当てはまります');
+
+    await user.click(button);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <WordDetail
+        title="選んだ語: 猫"
+        description=""
+        lineage={[]}
+        exclusion={{ ...control, isExcluded: true, isBusy: true }}
+        headingRef={createRef()}
+        onClose={vi.fn()}
+      />,
+    );
+    const undo = screen.getByRole('button', { name: '置き換える(指定を外す)' });
+    expect(undo).toHaveAttribute('aria-disabled', 'true');
+    await user.click(undo);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <WordDetail
+        title="選んだ語: 猫"
+        description=""
+        lineage={[]}
+        exclusion={{ ...control, isLimitReached: true }}
+        headingRef={createRef()}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByRole('button', { name: 'この見出し語は置き換えない' }),
+    ).toHaveAccessibleDescription('置き換えない指定は200個までです');
+    await user.click(screen.getByRole('button', { name: 'この見出し語は置き換えない' }));
+    expect(onToggle).toHaveBeenCalledTimes(1);
+
+    // 入力欄が正しくない間は変えられない(いまの入力で変換し直すため)
+    rerender(
+      <WordDetail
+        title="選んだ語: 猫"
+        description=""
+        lineage={[]}
+        exclusion={{ ...control, isInputInvalid: true }}
+        headingRef={createRef()}
+        onClose={vi.fn()}
+      />,
+    );
+    const blocked = screen.getByRole('button', { name: 'この見出し語は置き換えない' });
+    expect(blocked).toHaveAttribute('aria-disabled', 'true');
+    expect(blocked).toHaveAccessibleDescription('入力欄の文章か深さを直すと、指定を変えられます');
+    await user.click(blocked);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+  });
+
   it('閉じるボタンと、面の中の Esc で閉じる', async () => {
     const user = userEvent.setup();
     const { onClose } = renderDetail();

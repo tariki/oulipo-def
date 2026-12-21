@@ -28,6 +28,7 @@ const META = {
 export interface TransformBody {
   text: string;
   depth: number;
+  excludedLemmas?: { lemma: string; pos: string }[];
 }
 
 export interface MockOptions {
@@ -84,7 +85,14 @@ export async function mockApi(page: Page, options: MockOptions = {}): Promise<Mo
     if (status !== 200) {
       return json(route, status, { error: { code: 'INTERNAL_ERROR', message: '失敗' } });
     }
-    return json(route, 200, fakeTransform(body.text, body.depth, options.transform));
+    return json(
+      route,
+      200,
+      fakeTransform(body.text, body.depth, {
+        ...options.transform,
+        excludedLemmas: body.excludedLemmas ?? [],
+      }),
+    );
   });
   await page.route('**/api/v1/events', (route) => {
     mock.events.push(route.request().postDataJSON() as Record<string, unknown>);

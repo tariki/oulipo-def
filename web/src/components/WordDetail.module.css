@@ -36,3 +36,32 @@
 .description {
   margin: 0;
 }
+
+/* 置き換えない指定(S+7の .toggle と同じ見た目) */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.toggle {
+  min-height: 44px;
+  padding: var(--space-1) var(--space-3);
+  font: inherit;
+  font-weight: bold;
+  color: var(--color-on-primary);
+  background: var(--color-primary);
+  border: none;
+  cursor: pointer;
+}
+
+.toggle[aria-disabled='true'] {
+  background: var(--color-disabled);
+  cursor: not-allowed;
+}
+
+.note {
+  margin: 0;
+  font-size: 0.9em;
+}

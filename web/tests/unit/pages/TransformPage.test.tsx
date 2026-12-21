@@ -371,6 +371,81 @@ describe('TransformPage', () => {
     ).toBeInTheDocument();
   });
 
+  it('[P1: F6] まとまりの元の語を置き換えない指定にすると、表示していた段のまま変換し直し、指定を外せる', async () => {
+    const user = userEvent.setup();
+    const api = renderPage();
+    await transformText(user);
+    await user.click(await screen.findByRole('tab', { name: /^深さ2 · / }));
+    await user.click(screen.getByRole('button', { name: '生きて動く生き物、元の語は動物' }));
+    const eventsBefore = events(api).length;
+
+    await user.click(screen.getByRole('button', { name: 'この見出し語は置き換えない' }));
+
+    expect(api.transform).toHaveBeenLastCalledWith({
+      text: TEXT,
+      depth: 3,
+      excludedLemmas: [{ lemma: '動物', pos: 'n' }],
+    });
+    // 表示していた深さ2のまま。まとまりが無くなったため、前の段の語(除外した)の面にする
+    const detail = await screen.findByRole('region', { name: '選んだ語: 動物' });
+    expect(screen.getByRole('tab', { name: /^深さ2 · / })).toHaveAttribute('aria-selected', 'true');
+    expect(within(detail).getByText('置き換えない指定')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '動物、置き換えない指定' })).toBeInTheDocument();
+    // 新しい transform を送り、保った深さの stage_view は送らない
+    await waitFor(() => {
+      expect(
+        events(api)
+          .slice(eventsBefore)
+          .map((e) => e.event),
+      ).toEqual(['transform']);
+    });
+    expect(events(api).at(-1)).toMatchObject({ transformSeq: 2, excludedCount: 0 });
+
+    await user.click(within(detail).getByRole('button', { name: '置き換える(指定を外す)' }));
+    expect(api.transform).toHaveBeenLastCalledWith({ text: TEXT, depth: 3 });
+    expect(
+      await screen.findByRole('region', { name: '選んだまとまり: 生きて動く生き物' }),
+    ).toBeInTheDocument();
+  });
+
+  it('[P1: F6] 深さの入力が正しくない間は、指定を変えて変換し直さない', async () => {
+    const user = userEvent.setup();
+    const api = renderPage();
+    await transformText(user);
+    await user.click(await screen.findByRole('button', { name: '猫、定義文に置き換え' }));
+
+    await user.clear(screen.getByLabelText('深さ'));
+    await user.click(screen.getByRole('button', { name: 'この見出し語は置き換えない' }));
+
+    expect(api.transform).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'この見出し語は置き換えない' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+  });
+
+  it('[P1: F6] 指定は深さを変えて変換し直しても保ち、本文を編集したら消す', async () => {
+    const user = userEvent.setup();
+    const api = renderPage();
+    await transformText(user);
+    await user.click(await screen.findByRole('button', { name: '猫、定義文に置き換え' }));
+    await user.click(screen.getByRole('button', { name: 'この見出し語は置き換えない' }));
+    await screen.findByRole('button', { name: '猫、置き換えない指定' });
+
+    await user.clear(screen.getByLabelText('深さ'));
+    await user.type(screen.getByLabelText('深さ'), '2');
+    await user.click(screen.getByRole('button', { name: '変換する' }));
+    expect(api.transform).toHaveBeenLastCalledWith({
+      text: TEXT,
+      depth: 2,
+      excludedLemmas: [{ lemma: '猫', pos: 'n' }],
+    });
+
+    await user.type(screen.getByLabelText('文章'), '!');
+    await user.click(screen.getByRole('button', { name: '変換する' }));
+    expect(api.transform).toHaveBeenLastCalledWith({ text: `${TEXT}!`, depth: 2 });
+  });
+
   it('準備中は知らせ、押した変換を保持する', async () => {
     const user = userEvent.setup();
     const api = createFakeApi();

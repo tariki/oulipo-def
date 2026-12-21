@@ -13,6 +13,7 @@ from deflit.api.middleware.rate_limiter import RateLimiter
 from deflit.repositories.dictionary_repository import DictionaryRepository
 from deflit.services.inflector import Inflector
 from deflit.services.meta_service import MetaService
+from deflit.services.request_resolver import RequestResolver
 from deflit.services.sense_selector import SenseSelector
 from deflit.services.stage_expander import StageExpander
 from deflit.services.transform_service import TransformService
@@ -137,7 +138,11 @@ def test_truncation_returns_reached_stages_with_200(
     repo = DictionaryRepository.load(small_dictionary.path)
     expander = StageExpander(repo, SenseSelector(repo), Inflector(), max_stage_chars=20)
     service = TransformService(WordExtractor(SudachiTokenizer(), repo), expander, repo)
-    services = Services(transform=service, meta=MetaService(service.dictionary_version))
+    services = Services(
+        transform=service,
+        meta=MetaService(service.dictionary_version),
+        resolver=RequestResolver(repo),
+    )
     limiter = RateLimiter()
     app = make_app(load_services=lambda _: services, rate_limiter=limiter)
     with TestClient(app) as client:
@@ -175,3 +180,35 @@ def test_openapi_matches_actual_responses(client: TestClient) -> None:
     assert lemma == {"type": "string", "title": "Lemma", "description": lemma["description"]}
     # 必須で null を返す項目(打ち切りが無いとき)は null を残す
     assert {"type": "null"} in schemas["TransformMeta"]["properties"]["truncation"]["anyOf"]
+
+
+def test_excluded_lemmas_are_not_replaced_in_any_stage(client: TestClient) -> None:
+    # Given: 猫を置き換えない指定。辞書に無い見出し語の指定も混ぜる
+    body = {
+        "text": "猫が走った。",
+        "depth": 2,
+        "excludedLemmas": [
+            {"lemma": "猫", "pos": "n"},
+            {"lemma": "存在しない語", "pos": "n"},
+            {"lemma": "猫", "pos": "n"},
+        ],
+    }
+
+    data = _transform(client, body)
+
+    # Then: どの段でも猫は excluded のまま引き継ぐ。走るは置き換える
+    first = data["stages"][0]["segments"][0]
+    assert (first["text"], first["status"]) == ("猫", "excluded")
+    assert data["stages"][1]["text"].startswith("猫が")
+    second = data["stages"][1]["segments"][0]
+    assert (second["status"], second["carriedFrom"]) == ("excluded", 0)
+    assert data["meta"]["firstStage"]["excludedCount"] == 1
+    assert data["meta"]["firstStage"]["replacedCount"] == 1
+    assert data["meta"]["ignoredExcludedLemmas"] == [{"lemma": "存在しない語", "pos": "n"}]
+
+
+def test_excluded_lemmas_without_option_is_same_as_before(client: TestClient) -> None:
+    with_empty = _transform(client, {"text": "猫が走った。", "depth": 1, "excludedLemmas": []})
+    without = _transform(client, {"text": "猫が走った。", "depth": 1})
+
+    assert with_empty == without

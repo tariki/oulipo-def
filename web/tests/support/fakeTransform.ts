@@ -45,9 +45,15 @@ interface Seg {
   carriedFrom?: number;
 }
 
+/** 置き換えない見出し語([P1: F6])。偽物では、見出し語は語の表記と同じ。 */
+let excludedNow: ReadonlySet<string> = new Set();
+
 function wordStatus(text: string, isLast: boolean): string {
   if (isLast) {
     return 'unexpanded';
+  }
+  if (excludedNow.has(text)) {
+    return 'excluded';
   }
   return DEFINITIONS[text] === undefined ? (UNCHANGED[text] ?? 'not_in_dictionary') : 'replaced';
 }
@@ -88,7 +94,7 @@ function expand(previous: readonly Seg[]): Seg[] {
       next.push({ type: 'text', text: segment.text });
       continue;
     }
-    const definition = DEFINITIONS[segment.text];
+    const definition = excludedNow.has(segment.text) ? undefined : DEFINITIONS[segment.text];
     if (definition === undefined) {
       next.push({ type: 'word', text: segment.text, wordIndex, carriedFrom: segment.wordIndex });
       wordIndex += 1;
@@ -131,6 +137,8 @@ function toApiSegment(segment: Seg, isLast: boolean): Record<string, unknown> {
 export interface FakeTransformOptions {
   /** 1段の上限(既定100,000文字)。超えた段とそれより深い段は作らない。 */
   maxStageChars?: number;
+  /** [P1: F6] 置き換えない見出し語。辞書に無い語(偽物の辞書の語でないもの)は使わずに返す。 */
+  excludedLemmas?: readonly { lemma: string; pos: string }[];
 }
 
 /** 文章を深さの分だけ変換した、APIの応答(TransformResponse の形)。 */
@@ -140,6 +148,9 @@ export function fakeTransform(
   options: FakeTransformOptions = {},
 ): Record<string, unknown> {
   const maxStageChars = options.maxStageChars ?? FAKE_MAX_STAGE_CHARS;
+  const requested = options.excludedLemmas ?? [];
+  const isKnown = (lemma: string) => lemma in DEFINITIONS || lemma in UNCHANGED;
+  excludedNow = new Set(requested.filter((key) => isKnown(key.lemma)).map((key) => key.lemma));
   const stages: Seg[][] = [analyze(text)];
   let truncation: Record<string, unknown> | null = null;
   for (let k = 1; k <= depth; k += 1) {
@@ -154,7 +165,7 @@ export function fakeTransform(
   const first = stages[0] ?? [];
   const firstWords = first.filter((s) => s.type === 'word');
   const statuses = firstWords.map((s) => wordStatus(s.text, reached === 0));
-  return {
+  const response = {
     stages: stages.map((segments, k) => {
       const stageText = segments.map((s) => s.text).join('');
       return {
@@ -170,15 +181,17 @@ export function fakeTransform(
       truncation,
       firstStage: {
         wordCount: firstWords.length,
-        excludedCount: 0,
+        excludedCount: statuses.filter((s) => s === 'excluded').length,
         replacedCount: statuses.filter((s) => s === 'replaced').length,
         cannotInflectCount: statuses.filter((s) => s === 'cannot_inflect').length,
         inflectableCount: statuses.filter((s) => s === 'cannot_inflect').length,
       },
-      ignoredExcludedLemmas: [],
+      ignoredExcludedLemmas: requested.filter((key) => !isKnown(key.lemma)),
       ignoredSenseOverrides: [],
       dictionaryVersion: FAKE_DICTIONARY_VERSION,
       attribution: '出典',
     },
   };
+  excludedNow = new Set();
+  return response;
 }

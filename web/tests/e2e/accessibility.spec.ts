@@ -52,6 +52,18 @@ test('[P1: F5] 選んだ語の面(系譜)', async ({ page }) => {
   await expectNoViolations(page);
 });
 
+test('[P1: F6] 置き換えない指定をした語の面', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/');
+  await page.getByLabel('文章').fill('猫と名前。');
+  await page.getByRole('button', { name: '変換する' }).click();
+  await page.getByRole('button', { name: '猫、定義文に置き換え' }).click();
+  await page.getByRole('button', { name: 'この見出し語は置き換えない' }).click();
+  await expect(page.getByRole('button', { name: '置き換える(指定を外す)' })).toBeVisible();
+
+  await expectNoViolations(page);
+});
+
 test('エラー', async ({ page }) => {
   await mockApi(page, { transformStatus: 500 });
   await page.goto('/');

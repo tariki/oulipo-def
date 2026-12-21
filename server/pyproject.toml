@@ -120,7 +120,7 @@ skip_empty = true
 # --- import-linter(docs/repository-structure.md「依存関係のルール」) ---
 # 契約名の先頭の番号は、docs/repository-structure.md の契約の表の番号。
 # import-linter は、契約で名指ししたモジュールが無いとエラーにする。まだ無いモジュール
-# (F6・F7 の request_resolver・sense_service など)を名指しする項目は、そのモジュールを作る作業で
+# (F7 の sense_service など)を名指しする項目は、そのモジュールを作る作業で
 # 足す(#5 の forbidden_modules)。
 # forbidden 契約は直接の取り込みだけを禁止する(allow_indirect_imports)。既定のままだと、
 # api → services → repositories のような設計どおりの経路まで違反になるため。
@@ -175,7 +175,7 @@ allow_indirect_imports = true
 # docs/repository-structure.md「辞書ビルダーと共有するモジュール」。共有する services/ のモジュールが
 # 依存してよいのは domain・adapters.tokenizer・この一覧の中だけのため、repositories/ は全体を
 # 禁止する(dictionary_schema にも依存しない)。共有しない services/ のモジュール
-# (request_resolver・sense_service など)は、作る作業で forbidden_modules に足す
+# (sense_service など)は、作る作業で forbidden_modules に足す
 source_modules = [
   "deflit.services.word_extractor",
   "deflit.services.noun_matcher",
@@ -194,6 +194,7 @@ forbidden_modules = [
   "deflit.services.stage_expander",
   "deflit.services.response_builder",
   "deflit.services.transform_service",
+  "deflit.services.request_resolver",
 ]
 
 [[tool.importlinter.contracts]]

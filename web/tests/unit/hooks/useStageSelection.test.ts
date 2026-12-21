@@ -92,3 +92,46 @@ describe('useStageSelection', () => {
     expect(onFirstView).not.toHaveBeenCalled();
   });
 });
+
+describe('useStageSelection(深さを保つ、P1: F6)', () => {
+  it('指定の変更による新しい結果では表示していた深さを保ち、その深さの表示は知らせない', () => {
+    const onFirstView = vi.fn<(depth: number) => void>();
+    const { result, rerender } = renderHook(
+      ({ value, preserve }: { value: TransformResponse; preserve: boolean }) =>
+        useStageSelection(value, onFirstView, preserve),
+      { initialProps: { value: transformResponse('猫', 3), preserve: false } },
+    );
+    act(() => {
+      result.current.select(3);
+    });
+
+    rerender({ value: transformResponse('猫', 3), preserve: true });
+    expect(result.current.depth).toBe(3);
+    expect(onFirstView.mock.calls).toEqual([[1], [3]]);
+
+    // 利用者が切り替えたら、その深さを知らせる(同じ深さに戻ったときも)
+    act(() => {
+      result.current.select(2);
+    });
+    act(() => {
+      result.current.select(3);
+    });
+    expect(onFirstView.mock.calls).toEqual([[1], [3], [2], [3]]);
+  });
+
+  it('保つ深さが作れた最も深い段より深ければ、最も深い段にする', () => {
+    const onFirstView = vi.fn<(depth: number) => void>();
+    const { result, rerender } = renderHook(
+      ({ value, preserve }: { value: TransformResponse; preserve: boolean }) =>
+        useStageSelection(value, onFirstView, preserve),
+      { initialProps: { value: transformResponse('猫', 3), preserve: false } },
+    );
+    act(() => {
+      result.current.select(3);
+    });
+
+    rerender({ value: transformResponse('猫', 2), preserve: true });
+
+    expect(result.current.depth).toBe(2);
+  });
+});

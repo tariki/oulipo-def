@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../../src/api/ApiError';
 import type { TransformResponse } from '../../../src/api/types';
 import {
+  MAX_EXCLUDED_LEMMAS,
   SLOW_THRESHOLD_MS,
   type SettledTransform,
   useTransform,
@@ -364,5 +365,145 @@ describe('useTransform(検証の指摘への対応)', () => {
       status: 'loading',
       previousResult: transformResponse('吾輩は猫である。', 3),
     });
+  });
+});
+
+describe('useTransform(置き換えない指定、P1: F6)', () => {
+  const CAT = { lemma: '猫', pos: 'n' } as const;
+
+  async function transformed(api = createFakeApi()) {
+    const hook = setup(api);
+    await settle();
+    act(() => {
+      hook.result.current.setText('猫と名前。');
+    });
+    act(() => {
+      hook.result.current.submit();
+    });
+    await settle();
+    return hook;
+  }
+
+  it('指定を切り替えるとすぐ変換し直し、外すと項目ごと省く。きっかけは spec', async () => {
+    const { api, result, settled } = await transformed();
+
+    act(() => {
+      result.current.toggleExclusion(CAT);
+    });
+    await settle();
+    expect(api.transform).toHaveBeenLastCalledWith({
+      text: '猫と名前。',
+      depth: 3,
+      excludedLemmas: [CAT],
+    });
+    expect(result.current.excludedLemmas).toEqual([CAT]);
+    expect(settled.at(-1)).toMatchObject({ ok: true, trigger: 'spec' });
+
+    act(() => {
+      result.current.toggleExclusion(CAT);
+    });
+    await settle();
+    expect(api.transform).toHaveBeenLastCalledWith({ text: '猫と名前。', depth: 3 });
+    expect(result.current.excludedLemmas).toEqual([]);
+  });
+
+  it('深さを変えて変換し直しても指定を保ち、本文を編集したら消す', async () => {
+    const { api, result, settled } = await transformed();
+    act(() => {
+      result.current.toggleExclusion(CAT);
+    });
+    await settle();
+
+    act(() => {
+      result.current.setDepth(5);
+    });
+    act(() => {
+      result.current.submit();
+    });
+    await settle();
+    expect(api.transform).toHaveBeenLastCalledWith({
+      text: '猫と名前。',
+      depth: 5,
+      excludedLemmas: [CAT],
+    });
+    expect(settled.at(-1)).toMatchObject({ trigger: 'submit' });
+
+    act(() => {
+      result.current.setText('猫。');
+    });
+    expect(result.current.excludedLemmas).toEqual([]);
+  });
+
+  it('辞書に無いため使われなかった指定は消す', async () => {
+    const { result } = await transformed();
+    const unknown = { lemma: '辞書に無い語', pos: 'n' } as const;
+
+    act(() => {
+      result.current.toggleExclusion(unknown);
+    });
+    await settle();
+
+    expect(result.current.excludedLemmas).toEqual([]);
+    expect(result.current.state.status).toBe('success');
+  });
+
+  it('辞書の版が変わったら、指定を消して、指定なしで1回だけ変換し直す', async () => {
+    const api = createFakeApi();
+    const { result, settled } = await transformed(api);
+    act(() => {
+      result.current.toggleExclusion(CAT);
+    });
+    await settle();
+
+    const response = transformResponse('猫と名前。', 3);
+    api.transform.mockResolvedValueOnce({
+      ...response,
+      meta: { ...response.meta, dictionaryVersion: '2027.01.0' },
+    });
+    act(() => {
+      result.current.submit();
+    });
+    await settle();
+    await settle();
+
+    expect(result.current.excludedLemmas).toEqual([]);
+    expect(api.transform).toHaveBeenLastCalledWith({ text: '猫と名前。', depth: 3 });
+    expect(settled.at(-1)?.request).toEqual({ text: '猫と名前。', depth: 3 });
+  });
+
+  it('指定の変更による変換が準備中(503)なら、準備ができ次第、同じきっかけ(spec)でやり直す', async () => {
+    const api = createFakeApi();
+    const { result, settled } = await transformed(api);
+    api.transform.mockRejectedValueOnce(starting());
+
+    act(() => {
+      result.current.toggleExclusion(CAT);
+    });
+    await settle();
+    expect(result.current.hasPendingRequest).toBe(true);
+    await act(() => vi.advanceTimersByTimeAsync(1_500));
+
+    expect(api.transform).toHaveBeenLastCalledWith({
+      text: '猫と名前。',
+      depth: 3,
+      excludedLemmas: [CAT],
+    });
+    expect(settled.at(-1)).toMatchObject({ ok: true, trigger: 'spec' });
+  });
+
+  it('変換中は指定を変えない(二重送信の防止)。200個を超える指定は足さない', async () => {
+    const api = createFakeApi();
+    const { result } = await transformed(api);
+    api.transform.mockImplementationOnce(() => new Promise(() => undefined));
+    act(() => {
+      result.current.submit();
+    });
+
+    act(() => {
+      result.current.toggleExclusion(CAT);
+    });
+
+    expect(result.current.excludedLemmas).toEqual([]);
+    expect(MAX_EXCLUDED_LEMMAS).toBe(200);
   });
 });
