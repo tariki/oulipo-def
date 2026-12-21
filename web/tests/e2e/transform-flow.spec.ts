@@ -145,9 +145,11 @@ test('スマートフォン幅では、表示中の段を前の段より先に�
   await page.goto('/');
   await transform(page);
 
-  // タップで元の語を出す
+  // タップで選ぶと、選んだ語の面に元の語を出す(フォーカスが面に移るため、ツールチップは閉じる。S+7と同じ)
   await page.getByRole('button', { name: CAT_CHUNK }).tap();
-  await expect(page.getByRole('tooltip').filter({ hasText: '元の語: 猫' })).toBeVisible();
+  await expect(
+    page.getByRole('region', { name: /^選んだまとまり/ }).getByText('元の語: 猫'),
+  ).toBeVisible();
   await page.getByRole('tab', { name: /^深さ2 · / }).tap();
   const current = await page.getByRole('heading', { name: '深さ2' }).boundingBox();
   const previous = await page.getByRole('heading', { name: '深さ1' }).boundingBox();

@@ -40,6 +40,18 @@ test('置き換えられる語が無いときの表示', async ({ page }) => {
   await expectNoViolations(page);
 });
 
+test('[P1: F5] 選んだ語の面(系譜)', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/');
+  await page.getByLabel('文章').fill('猫と名前。');
+  await page.getByRole('button', { name: '変換する' }).click();
+  await page.getByRole('tab', { name: /^深さ2 · / }).click();
+  await page.getByRole('button', { name: '生きて動く生き物、元の語は動物' }).click();
+  await expect(page.getByRole('region', { name: '系譜' })).toBeVisible();
+
+  await expectNoViolations(page);
+});
+
 test('エラー', async ({ page }) => {
   await mockApi(page, { transformStatus: 500 });
   await page.goto('/');

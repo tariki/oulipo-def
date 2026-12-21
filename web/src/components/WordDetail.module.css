@@ -1,0 +1,38 @@
+/* 流用元: oulipo-s-7@b2c3771 web/src/components/WordDetail.module.css */
+/* 結果の下に置く(画面の下に留めると結果、とくに選んだ語を覆うため、留めない) */
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--color-panel-plain);
+  border-top: 6px solid var(--color-band);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.heading {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.close {
+  min-height: 44px;
+  padding: var(--space-1) var(--space-3);
+  font: inherit;
+  font-weight: bold;
+  cursor: pointer;
+  color: var(--color-text);
+  background: var(--color-background);
+  border: 1px solid var(--color-text);
+}
+
+.description {
+  margin: 0;
+}
