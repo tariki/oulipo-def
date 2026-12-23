@@ -12,7 +12,7 @@ S+7メーカー(`oulipo-s-7` の `docs/deploy.md`)と同じ手順に、このア
 
 ```text
 準備                    Google Cloud の設定                      公開と確認
-① gcloud を入れる  ─▶  ③ プロジェクト作成      ─▶  ⑥ 予算と費用の上限  ─▶  ⑧ イメージのビルド
+① gcloud を入れる  ─▶  ③ プロジェクト作成      ─▶  ⑥ 費用の上限        ─▶  ⑧ イメージのビルド
 ② ログイン              ④ API を有効にする           ⑦ ログの保持期間       ⑨ デプロイ
                         ⑤ サービスアカウントと                              ⑩ 動作の確認
                           イメージの置き場所                                ⑪ 切り替えと戻し方
@@ -27,7 +27,7 @@ S+7メーカー(`oulipo-s-7` の `docs/deploy.md`)と同じ手順に、このア
 | プロジェクト | **このアプリ用に新しく作る**(S+7メーカーとは別) | 費用の上限(spend cap)はプロジェクトの Cloud Run に掛かる。S+7メーカーと同じプロジェクトにすると、片方の乱用で両方が止まる(PRDの運用要件「障害や利用制限が互いに影響しないように」)。請求先アカウントは S+7メーカーと同じでよい |
 | リージョン(サーバーを置く場所) | `asia-northeast1`(東京) | 主な利用者が日本(`architecture.md`「Cloud Runの設定」) |
 | サービス名 | `deflit-maker` | S+7メーカー(`s7-maker`)とは別のサービス |
-| 月額費用の上限 | ¥500 | `product-requirements.md`「運用」。⑥の予算と spend cap に使う |
+| 月額費用の上限 | ¥500 | `product-requirements.md`「運用」。⑥の spend cap に使う |
 
 ### 事前に必要なもの
 
@@ -142,7 +142,7 @@ gcloud services enable \
 | Cloud Run | アプリを動かし、公開 URL を発行する |
 | Cloud Build | ソースコードから Docker イメージを作る(`Dockerfile` のマルチステージビルド) |
 | Artifact Registry | 作った Docker イメージを保管する |
-| Cloud Billing Budget | ⑥の予算と費用の上限を設定する |
+| Cloud Billing Budget | ⑥の費用の上限(spend cap)を設定する |
 | Cloud Logging | アプリのログ(KPIの集計に使う)を保管する。⑦で保持期間を延ばす |
 
 1〜2分かかることがあります。
@@ -210,51 +210,60 @@ gcloud projects add-iam-policy-binding "$PROJECT_ID" \
 
 実行用の `deflit-runtime` には何も付けません。Cloud Run がイメージを取得する権限は、Cloud Run 自身(サービスエージェント)が持っています。
 
-## ⑥ 予算と費用の上限を設定する
+## ⑥ 費用の上限を設定する
 
-**意味**: 月¥500 を超えないようにします(`product-requirements.md`「運用」、PRDの設計判断 #22)。**公開する前に**設定します。2つの予算を作ります(`architecture.md`「費用の見込み」)。
+**意味**: 月¥500 を超えないようにします(`product-requirements.md`「運用」、PRDの設計判断 #22)。**公開する前に**設定します。Google Cloud の予算の **spend cap** を、このプロジェクトの Cloud Run に掛けます(`architecture.md`「費用の見込み」)。
 
-| 予算 | 対象 | 金額 | 上限に達したとき |
-| --- | --- | --- | --- |
-| 通知だけの予算 | このプロジェクト全体 | ¥500/月 | 50%・80%・100%でメールで知らせる(課金は止まらない) |
-| 費用の上限(spend cap) | このプロジェクトの Cloud Run | ¥500/月 | Cloud Run のサービスがリクエストに5xxを返し、動いているインスタンスも止まる。翌月の初めに自動で再開する |
+最大3台の制限(⑨)と利用制限だけでは、多数の接続元から送られると、台数分が動き続けて¥500を超えうります(1台を1ヶ月動かし続けると月約¥9,000〜10,000の概算)。spend cap は、上限に達したらこのプロジェクトの Cloud Run の新しい利用を止めます。
 
-### 6-1. 通知だけの予算を作る
+> 通知だけの予算(課金を止めない予算)は作りません(2026-12-23に決めた。開発者のほかのアプリと同じ運用)。spend cap の予算にも、50%・80%・100%の通知が自動で付きます。spend cap の対象外のサービス(Artifact Registry・Cloud Build・Cloud Logging。月数十円以下の見込み)の費用は通知されません。
+
+### 6-1. spend cap の予算を作る(コンソール)
+
+Google Cloud の公式の説明「Manage spend cap budgets」(https://docs.cloud.google.com/billing/docs/how-to/budgets-spend-caps)の手順です。コンソールが日本語表示のときは、名前が訳されて表示されることがあります(括弧は英語の表示)。
+
+1. コンソールの「お支払い」を開き、請求先アカウントを選んで、「予算とアラート」(Budgets & alerts)を開く
+2. 「新しい予算を作成」(Create new budget)を押す
+3. **定義**(Define): 「Spend cap enforcement」(「アラートのみ」ではない方)を選び、名前を入れる(例: 「oulipo-def Cloud Run上限」)。「次へ」
+4. **範囲**(Scope): 期間は「毎月」に固定されている。プロジェクトに `$PROJECT_ID` を、サービスに **Cloud Run** を1つだけ選ぶ(「Cloud Run functions」ではない)。「次へ」
+5. **金額**(Amount): 種類は「指定した金額」に固定されている。目標の金額(Target amount)に **500** を入れる。「次へ」
+6. **アクション**(Actions): 50%・80%・100% の通知は自動で設定され、変えられない。「完了」(Finish)で保存すると有効になる
+
+必要な権限: 請求先アカウントの「請求先アカウント管理者」(Billing Account Administrator)。
+
+### 6-2. 設定を確かめる
 
 ```bash
-gcloud billing budgets create \
-  --billing-account="$BILLING_ACCOUNT" \
-  --display-name="定義文学メーカー 月額" \
-  --budget-amount=500JPY \
-  --filter-projects="projects/$PROJECT_ID" \
-  --threshold-rule=percent=0.5 \
-  --threshold-rule=percent=0.8 \
-  --threshold-rule=percent=1.0
+gcloud billing budgets list --billing-account="$BILLING_ACCOUNT" \
+  --format="table(displayName,budgetFilter.projects,budgetFilter.services,amount.specifiedAmount.units,spendCap.outputState)"
 ```
 
-通知は、請求先アカウントの管理者にメールで届きます。
-
-> ⚠️ この予算は**知らせるだけで、費用を止めません**。止めるのは次の spend cap です。
-
-### 6-2. Cloud Run に費用の上限(spend cap)を掛ける
-
-**意味**: 予算の通知は課金を止めないため、多数の接続元から送られると、最大3台が動き続けて¥500を超えうります(1台を1ヶ月動かし続けると月約¥9,000〜10,000の概算。`architecture.md`「費用の見込み」)。spend cap は、上限に達したらこのプロジェクトの Cloud Run の新しい利用を止めます。
-
-spend cap は2026-10に一般提供された機能で、設定の画面と操作は変わりうるため、**設定する前に Google Cloud の公式の説明(予算の spend cap、Cloud Run の費用の上限)を開き、そのとおりに設定してください**。設定する値は次のとおりです。
+次のとおりなら設定できています。
 
 | 項目 | 値 |
 | --- | --- |
-| 対象のプロジェクト | このアプリのプロジェクト(`$PROJECT_ID`) |
-| 対象のサービス | Cloud Run(Cloud Run functions は使わない) |
-| 金額 | ¥500/月 |
+| `budgetFilter.projects` | `projects/<プロジェクトの番号>`(`gcloud projects describe "$PROJECT_ID" --format="value(projectNumber)"` と同じ) |
+| `budgetFilter.services` | `services/152E-C115-5142`(Cloud Run) |
+| 金額 | 500(円) |
+| `spendCap.outputState` | `CONFIGURED`(有効で、まだ上限に達していない) |
 
-設定したら、次を確かめて控えておきます(公式の説明でも書き方に違いがあるため。`architecture.md`「費用の見込み」)。
+### 上限に達したとき
 
-- 上限に達してから止まるまでの遅れ(見積もりの費用で判定するため、遅れがあり、超えた分も請求される)
-- 止まっている間のインスタンスの扱い
-- 上限を外して早く再開する方法(コンソールの操作)。「デプロイ後の運用」に書き足す
+公式の説明による振る舞いです。
 
-> spend cap の対象外のサービス(Artifact Registry・Cloud Build・Cloud Logging)があるため、乱用されたときは合計がわずかに¥500を超えることがあります(数十円程度の見込み。`architecture.md`「費用の見込み」で許容している)。
+- このプロジェクトの Cloud Run の新しい利用が、その月の終わりまで止まる。画面も API も使えない
+- 処理中のリクエストは最後まで処理され、その分は請求される
+- 判定は見積もりの費用で行うため、止まるまでに遅れがあり、超えた分も請求される(公式の説明は、上限よりやや低めの設定を勧めている。このアプリは¥500のままにし、わずかに超えることを許容する)
+- リソースやデータは消えない。翌月の初め(1日)に自動で再開する
+- 通知は、請求先アカウントの管理者とプロジェクトのオーナーにメールで届き、コンソールにも表示される
+
+### 早く再開したいとき(spend cap を外す)
+
+1. 「予算とアラート」の spend cap のお知らせから、「View spend cap details」を開く
+2. 予算の名前を押して編集の画面を開き、「Lift spend cap」を押す
+3. 「Confirm」を押す
+
+元に戻るまで最大1時間かかります。外すと、その月は目標の金額を上げない限り、再び止まりません。止まっている間は、予算を編集・削除できません(先に外す)。
 
 ## ⑦ ログの保持期間を延ばす
 
@@ -421,8 +430,8 @@ gcloud run services update-traffic "$SERVICE" --region="$REGION" \
 | --- | --- |
 | コードを更新した | main にマージしてから、⑧〜⑪を実行する |
 | 前の版に戻したい | ⑪の「前の版へ戻すとき」 |
-| 費用が上限に近い(⑥の通知が来た) | まず請求の内訳(コンソールの「お支払い」→「レポート」)で原因を見る。乱用なら最大台数を下げる(`gcloud run services update "$SERVICE" --region="$REGION" --max-instances=1`) |
-| spend cap で止まった | 翌月の初めに自動で再開する。原因(429の増加など)が分かって早く再開したいときは、⑥-2で控えた方法で上限を外す(PRDのリスク12) |
+| 費用が上限に近い(⑥の spend cap の50%・80%の通知が来た) | まず請求の内訳(コンソールの「お支払い」→「レポート」)で原因を見る。乱用なら最大台数を下げる(`gcloud run services update "$SERVICE" --region="$REGION" --max-instances=1`) |
+| spend cap で止まった | 翌月の初めに自動で再開する。原因(429の増加など)が分かって早く再開したいときは、⑥の「早く再開したいとき」で上限を外す(PRDのリスク12) |
 | 一時的に止めたい | `gcloud run services update "$SERVICE" --region="$REGION" --invoker-iam-check`(一般公開をやめる。`--no-invoker-iam-check` で再開) |
 | すべて消したい | `gcloud projects delete "$PROJECT_ID"`(30日以内なら復元できる) |
 
@@ -437,14 +446,14 @@ gcloud run services update-traffic "$SERVICE" --region="$REGION" \
 | コールドスタートの時間(台数0から、ページを開いて最初の変換結果が出るまで。5回の最大値。目標10秒以内) | 「コールドスタート対策」 |
 | Cloud Run での辞書の読み込みの時間とメモリ(目標: 768MiB 以下) | 「コールドスタート対策」「リソース使用量」 |
 | Cloud Run が残すアクセスの記録の項目と保存期間。違えばプライバシーポリシーを直す | 「利用制限」 |
-| spend cap の振る舞い(⑥-2) | 「費用の見込み」 |
+| spend cap で止まったときに、新しいリクエストに返る HTTP のステータス(公式の説明に書かれていない。止まったときに確かめる) | 「費用の見込み」 |
 
 ## つまずきやすい点
 
 | 症状 | 対処 |
 | --- | --- |
 | ③で「権限がない」と出る | 組織の中にプロジェクトを作るには、組織の管理者からプロジェクト作成者(`roles/resourcemanager.projectCreator`)の権限をもらう必要がある |
-| ⑥で「通貨が違う」と出る | 請求先アカウントの通貨が円でない。その通貨の額で `--budget-amount` を指定する |
+| ⑥で「通貨が違う」と出る | 請求先アカウントの通貨が円でない。その通貨の額で目標の金額を指定する |
 | ⑧でビルドの権限エラーが出る | ⑤-3の権限を確認する。エラーに表示されたサービスアカウントとロールが `deflit-build` 以外なら、`--service-account` を付け忘れている |
 | ⑧で `the --mount option requires BuildKit` と出る | `--config=deploy/cloudrun/cloudbuild.yaml` を付けずに実行している(BuildKit が有効にならない) |
 | ⑨で組織のポリシーのエラーが出る(`run.managed.requireInvokerIam`) | 組織のポリシーで、呼び出し元の確認を外すことが禁止されている。組織の管理者に、このプロジェクトだけ例外にしてもらう |
@@ -454,7 +463,7 @@ gcloud run services update-traffic "$SERVICE" --region="$REGION" \
 | ⑩の変換の確認が失敗する | 辞書のバージョンか変換の処理が、スナップショットと違う。main の状態でビルドしたか(⑧)を確かめる。手元で `pytest -m snapshot` が通る状態のコミットをデプロイする |
 | ⑩の接続元の確認が失敗する | `DEFLIT_TRUSTED_PROXY_HOPS` が1になっているか確認する(`gcloud run services describe "$SERVICE" --region="$REGION"`)。それでも失敗するなら、アプリの `WARNING`(接続元を取れなかった)がログに出ていないか見る |
 | ⑩の起動待ちで時間切れになる | ログで辞書の読み込みのエラーを探す(読み込みに失敗するとプロセスが終了し、Cloud Run が再起動を繰り返す)。`--memory` が1Gi未満になっていないか確認する |
-| 画面もAPIも5xxを返す | spend cap で止まっていないか、⑥の通知とコンソールで確かめる(「デプロイ後の運用」) |
+| 画面もAPIも使えない | spend cap で止まっていないか、⑥の通知とコンソール、`spendCap.outputState`(⑥-2のコマンド)で確かめる(「デプロイ後の運用」) |
 | 変数が空でコマンドが失敗する | ターミナルを開き直した。③の「途中で再開するとき」を実行する |
 
 ## 関連ドキュメント
