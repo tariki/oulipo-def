@@ -2,7 +2,7 @@
 
 文章の中の語(名詞・動詞・形容詞)を、日本語WordNetの定義文に置き換えるWebアプリです。置き換えた定義文の中の語をさらに置き換え、文章が辞書の言葉で膨らんでいく様子を、段を切り替えながら見比べられます。ウリポ(OuLiPo、潜在文学工房)の手法「定義文学(Littérature définitionnelle)」を、日本語の文章で試せます。
 
-> **まだ公開していません。** 公開の手順は [`docs/deploy.md`](docs/deploy.md) にあります。
+**公開中**: https://deflit-maker-446912273769.asia-northeast1.run.app/ (Google Cloud の Cloud Run で動かしています。しばらく使われていないと、最初の表示に時間がかかります)
 
 ![変換画面。「吾輩は猫である。名前はまだ無い。」を深さ3で変換し、深さ2の段を表示している。左に深さ1、右に深さ2を並べ、深さ2の最初の定義文のまとまりを選ぶと、深さ1の元の語「通常」が強調され、「元の語: 通常」と表示される](docs/images/screenshot.png)
 
@@ -22,10 +22,8 @@
 
 ## Web API
 
-手元のサーバー(下の「セットアップ」)の例です。公開後は URL を公開 URL に読み替えます。
-
 ```bash
-curl -X POST http://localhost:8000/api/v1/transform \
+curl -X POST https://deflit-maker-446912273769.asia-northeast1.run.app/api/v1/transform \
   -H 'Content-Type: application/json' \
   -d '{"text": "猫が走った。", "depth": 2}'
 ```
@@ -61,7 +59,7 @@ curl -X POST http://localhost:8000/api/v1/transform \
 
 - 深さkの段の区切りの `origin` は、深さk−1のどの語(`wordIndex`)の定義文から来たかを表します。置き換えずに引き継いだ語は `carriedFrom` を持ちます
 - 置き換えない見出し語は `excludedLemmas`、使う語義は `senseOverrides` で指定できます。語義の一覧は `POST /api/v1/senses`(本文 `{"lemma": "猫", "pos": "n"}`)で取れます
-- エンドポイントの一覧、項目の意味、エラーコード、利用制限は、API仕様書(`/api/docs`)を見てください
+- エンドポイントの一覧、項目の意味、エラーコード、利用制限は、[API仕様書](https://deflit-maker-446912273769.asia-northeast1.run.app/api/docs)を見てください。手元のサーバー(下の「セットアップ」)では、URL を `http://localhost:8000` に読み替えます
 - 結果を公開する場合は、応答の `meta.attribution`(辞書の出典)を表示してください。結果の大部分は日本語WordNetの定義文です
 
 ## セットアップ
