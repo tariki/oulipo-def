@@ -4,6 +4,8 @@ import type {
   AnalyticsEvent,
   ErrorCode,
   MetaResponse,
+  SenseListRequest,
+  SenseListResponse,
   TransformRequest,
   TransformResponse,
 } from './types';
@@ -59,6 +61,22 @@ export class ApiClient {
       throw new ApiError('UNEXPECTED_RESPONSE');
     }
     return body;
+  }
+
+  /**
+   * 見出し語の語義の一覧([P1: F7])。見出し語は区切りの lemma と pos をそのまま渡す。
+   * 見出し語を URL に残さないよう、本文で送る(S+7は GET のクエリ)。
+   */
+  async getSenses(request: SenseListRequest): Promise<SenseListResponse> {
+    const body = await this.requestJson('/api/v1/senses', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+    });
+    if (!hasStringField(body, 'lemma') || !('senses' in body) || !Array.isArray(body.senses)) {
+      throw new ApiError('UNEXPECTED_RESPONSE');
+    }
+    return body as SenseListResponse;
   }
 
   /** 解析のイベントを送る。成功は 204(本文なし)。 */

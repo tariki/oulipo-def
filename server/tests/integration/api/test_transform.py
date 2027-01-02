@@ -13,7 +13,9 @@ from deflit.api.middleware.rate_limiter import RateLimiter
 from deflit.repositories.dictionary_repository import DictionaryRepository
 from deflit.services.inflector import Inflector
 from deflit.services.meta_service import MetaService
+from deflit.services.request_resolver import RequestResolver
 from deflit.services.sense_selector import SenseSelector
+from deflit.services.sense_service import SenseService
 from deflit.services.stage_expander import StageExpander
 from deflit.services.transform_service import TransformService
 from deflit.services.word_extractor import WordExtractor
@@ -137,7 +139,12 @@ def test_truncation_returns_reached_stages_with_200(
     repo = DictionaryRepository.load(small_dictionary.path)
     expander = StageExpander(repo, SenseSelector(repo), Inflector(), max_stage_chars=20)
     service = TransformService(WordExtractor(SudachiTokenizer(), repo), expander, repo)
-    services = Services(transform=service, meta=MetaService(service.dictionary_version))
+    services = Services(
+        transform=service,
+        meta=MetaService(service.dictionary_version),
+        resolver=RequestResolver(repo),
+        senses=SenseService(repo),
+    )
     limiter = RateLimiter()
     app = make_app(load_services=lambda _: services, rate_limiter=limiter)
     with TestClient(app) as client:
@@ -175,3 +182,75 @@ def test_openapi_matches_actual_responses(client: TestClient) -> None:
     assert lemma == {"type": "string", "title": "Lemma", "description": lemma["description"]}
     # 必須で null を返す項目(打ち切りが無いとき)は null を残す
     assert {"type": "null"} in schemas["TransformMeta"]["properties"]["truncation"]["anyOf"]
+
+
+def test_excluded_lemmas_are_not_replaced_in_any_stage(client: TestClient) -> None:
+    # Given: 猫を置き換えない指定。辞書に無い見出し語の指定も混ぜる
+    body = {
+        "text": "猫が走った。",
+        "depth": 2,
+        "excludedLemmas": [
+            {"lemma": "猫", "pos": "n"},
+            {"lemma": "存在しない語", "pos": "n"},
+            {"lemma": "猫", "pos": "n"},
+        ],
+    }
+
+    data = _transform(client, body)
+
+    # Then: どの段でも猫は excluded のまま引き継ぐ。走るは置き換える
+    first = data["stages"][0]["segments"][0]
+    assert (first["text"], first["status"]) == ("猫", "excluded")
+    assert data["stages"][1]["text"].startswith("猫が")
+    second = data["stages"][1]["segments"][0]
+    assert (second["status"], second["carriedFrom"]) == ("excluded", 0)
+    assert data["meta"]["firstStage"]["excludedCount"] == 1
+    assert data["meta"]["firstStage"]["replacedCount"] == 1
+    assert data["meta"]["ignoredExcludedLemmas"] == [{"lemma": "存在しない語", "pos": "n"}]
+
+
+def test_excluded_lemmas_without_option_is_same_as_before(client: TestClient) -> None:
+    with_empty = _transform(client, {"text": "猫が走った。", "depth": 1, "excludedLemmas": []})
+    without = _transform(client, {"text": "猫が走った。", "depth": 1})
+
+    assert with_empty == without
+
+
+def test_sense_overrides_change_the_definition_from_the_next_stage(client: TestClient) -> None:
+    default = _transform(client, {"text": "猫が走った。", "depth": 1})
+
+    # Given: 猫の語義を CAT_BEAST にする。辞書に無い見出し語への指定と、除外した見出し語への
+    # 指定も混ぜる
+    body = {
+        "text": "猫が走った。",
+        "depth": 1,
+        "excludedLemmas": [{"lemma": "走る", "pos": "v"}],
+        "senseOverrides": [
+            {"lemma": "猫", "pos": "n", "synsetId": lx.CAT_BEAST},
+            {"lemma": "存在しない語", "pos": "n", "synsetId": lx.CAT},
+            {"lemma": "走る", "pos": "v", "synsetId": lx.FLEE},
+        ],
+    }
+    data = _transform(client, body)
+
+    # Then: 深さ0は同じ。深さ1の猫の定義文が変わる
+    assert data["stages"][0]["text"] == default["stages"][0]["text"]
+    cat = data["stages"][0]["segments"][0]
+    assert (cat["status"], cat["synsetId"]) == ("replaced", lx.CAT_BEAST)
+    assert data["stages"][1]["text"] != default["stages"][1]["text"]
+    assert data["meta"]["ignoredSenseOverrides"] == [
+        {"lemma": "存在しない語", "pos": "n", "synsetId": lx.CAT}
+    ]
+
+
+def test_non_auto_selectable_sense_can_be_chosen(client: TestClient) -> None:
+    body = {
+        "text": "走る",
+        "depth": 1,
+        "senseOverrides": [{"lemma": "走る", "pos": "v", "synsetId": lx.FLEE}],
+    }
+
+    data = _transform(client, body)
+
+    word = data["stages"][0]["segments"][0]
+    assert (word["status"], word["synsetId"]) == ("replaced", lx.FLEE)

@@ -261,6 +261,36 @@ describe('StageCompareView', () => {
     expect(screen.getByRole('tooltip')).toBeInTheDocument();
   });
 
+  it('まとまり・前の段の語をクリック・Enter・Space で選ぶと、onSelect に選んだものを渡す', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    render(
+      <StageCompareView
+        id="result"
+        result={transformResponse(TEXT, 2)}
+        depth={2}
+        isStale={false}
+        isSelectable
+        onSelect={onSelect}
+      />,
+    );
+    const chunk = screen.getByRole('button', { name: /^生きて動く生き物、/ });
+    const previousWord = screen.getByRole('button', { name: '動物、定義文に置き換え' });
+
+    await user.click(chunk);
+    act(() => {
+      previousWord.focus();
+    });
+    await user.keyboard('{Enter}');
+    await user.keyboard(' ');
+
+    expect(onSelect.mock.calls).toEqual([
+      [{ kind: 'chunk', depth: 2, origin: Number(previousWord.dataset.wordIndex) }],
+      [{ kind: 'word', depth: 1, wordIndex: Number(previousWord.dataset.wordIndex) }],
+      [{ kind: 'word', depth: 1, wordIndex: Number(previousWord.dataset.wordIndex) }],
+    ]);
+  });
+
   it('各パネルは Tab では最初の要素に入り、左右の矢印キーで移る', async () => {
     const user = userEvent.setup();
     renderView(transformResponse(TEXT, 2));

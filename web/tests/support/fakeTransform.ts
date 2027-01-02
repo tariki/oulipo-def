@@ -20,6 +20,57 @@ const DEFINITIONS: Record<string, FakePiece[]> = {
   言葉: ['話したり書いたりする', w('語')],
 };
 
+/** 置き換える語の語義(先頭が自動で選ばれる語義)。猫だけが2つ持つ([P1: F7] の確かめ用)。 */
+interface FakeSense {
+  synsetId: string;
+  definition: FakePiece[];
+  autoSelectable: boolean;
+}
+
+/** 語義の概念ID。猫の2つ目の語義は、自動では選ばれない(置換先から除外する語を含む扱い)。 */
+export const CAT_SECOND_SENSE = '10000002-n';
+
+function sensesOf(text: string): FakeSense[] {
+  const definition = DEFINITIONS[text];
+  if (definition === undefined) {
+    return [];
+  }
+  const first = {
+    synsetId: text === '猫' ? '10000001-n' : '00000000-n',
+    definition,
+    autoSelectable: true,
+  };
+  return text === '猫'
+    ? [
+        first,
+        {
+          synsetId: CAT_SECOND_SENSE,
+          definition: ['三味線を', w('弾く'), '芸者'],
+          autoSelectable: false,
+        },
+      ]
+    : [first];
+}
+
+/** 語義の一覧(APIの SenseListResponse の形)。辞書に無い語は undefined。 */
+export function fakeSenses(lemma: string): Record<string, unknown> | undefined {
+  const senses = sensesOf(lemma);
+  if (senses.length === 0 && !(lemma in UNCHANGED)) {
+    return undefined;
+  }
+  return {
+    lemma,
+    pos: 'n',
+    senses: senses.map((sense, rank) => ({
+      synsetId: sense.synsetId,
+      rank,
+      definition: sense.definition.map((p) => (typeof p === 'string' ? p : p.text)).join(''),
+      lemmas: [lemma],
+      autoSelectable: sense.autoSelectable,
+    })),
+  };
+}
+
 /** 置き換えない語と、その状態。 */
 const UNCHANGED: Record<string, 'not_in_dictionary' | 'cannot_inflect' | 'no_usable_sense'> = {
   ネコ科: 'not_in_dictionary',
@@ -45,9 +96,24 @@ interface Seg {
   carriedFrom?: number;
 }
 
+/** 置き換えない見出し語([P1: F6])。偽物では、見出し語は語の表記と同じ。 */
+let excludedNow: ReadonlySet<string> = new Set();
+/** 語義の指定([P1: F7])。見出し語 → 概念ID。 */
+let overridesNow: ReadonlyMap<string, string> = new Map();
+
+/** 見出し語で使う語義(指定があればその語義、無ければ先頭)。 */
+function senseFor(text: string): FakeSense | undefined {
+  const senses = sensesOf(text);
+  const chosen = overridesNow.get(text);
+  return senses.find((sense) => sense.synsetId === chosen) ?? senses[0];
+}
+
 function wordStatus(text: string, isLast: boolean): string {
   if (isLast) {
     return 'unexpanded';
+  }
+  if (excludedNow.has(text)) {
+    return 'excluded';
   }
   return DEFINITIONS[text] === undefined ? (UNCHANGED[text] ?? 'not_in_dictionary') : 'replaced';
 }
@@ -88,7 +154,9 @@ function expand(previous: readonly Seg[]): Seg[] {
       next.push({ type: 'text', text: segment.text });
       continue;
     }
-    const definition = DEFINITIONS[segment.text];
+    const definition = excludedNow.has(segment.text)
+      ? undefined
+      : senseFor(segment.text)?.definition;
     if (definition === undefined) {
       next.push({ type: 'word', text: segment.text, wordIndex, carriedFrom: segment.wordIndex });
       wordIndex += 1;
@@ -123,7 +191,9 @@ function toApiSegment(segment: Seg, isLast: boolean): Record<string, unknown> {
     pos: 'n',
     ...(UNCHANGED[segment.text] === 'not_in_dictionary' ? {} : { lemma: segment.text }),
     status,
-    ...(isReplaced ? { synsetId: '00000000-n', representativeLemma: segment.text } : {}),
+    ...(isReplaced
+      ? { synsetId: senseFor(segment.text)?.synsetId, representativeLemma: segment.text }
+      : {}),
     ...extra,
   };
 }
@@ -131,6 +201,10 @@ function toApiSegment(segment: Seg, isLast: boolean): Record<string, unknown> {
 export interface FakeTransformOptions {
   /** 1段の上限(既定100,000文字)。超えた段とそれより深い段は作らない。 */
   maxStageChars?: number;
+  /** [P1: F6] 置き換えない見出し語。辞書に無い語(偽物の辞書の語でないもの)は使わずに返す。 */
+  excludedLemmas?: readonly { lemma: string; pos: string }[];
+  /** [P1: F7] 語義の指定。その語の語義でない概念は使わずに返す。除外した語への指定は黙って使わない。 */
+  senseOverrides?: readonly { lemma: string; pos: string; synsetId: string }[];
 }
 
 /** 文章を深さの分だけ変換した、APIの応答(TransformResponse の形)。 */
@@ -140,6 +214,17 @@ export function fakeTransform(
   options: FakeTransformOptions = {},
 ): Record<string, unknown> {
   const maxStageChars = options.maxStageChars ?? FAKE_MAX_STAGE_CHARS;
+  const requested = options.excludedLemmas ?? [];
+  const isKnown = (lemma: string) => lemma in DEFINITIONS || lemma in UNCHANGED;
+  excludedNow = new Set(requested.filter((key) => isKnown(key.lemma)).map((key) => key.lemma));
+  const requestedOverrides = options.senseOverrides ?? [];
+  const isUsable = (key: { lemma: string; synsetId: string }) =>
+    sensesOf(key.lemma).some((sense) => sense.synsetId === key.synsetId);
+  overridesNow = new Map(
+    requestedOverrides
+      .filter((key) => !excludedNow.has(key.lemma) && isUsable(key))
+      .map((key) => [key.lemma, key.synsetId]),
+  );
   const stages: Seg[][] = [analyze(text)];
   let truncation: Record<string, unknown> | null = null;
   for (let k = 1; k <= depth; k += 1) {
@@ -154,7 +239,7 @@ export function fakeTransform(
   const first = stages[0] ?? [];
   const firstWords = first.filter((s) => s.type === 'word');
   const statuses = firstWords.map((s) => wordStatus(s.text, reached === 0));
-  return {
+  const response = {
     stages: stages.map((segments, k) => {
       const stageText = segments.map((s) => s.text).join('');
       return {
@@ -170,15 +255,20 @@ export function fakeTransform(
       truncation,
       firstStage: {
         wordCount: firstWords.length,
-        excludedCount: 0,
+        excludedCount: statuses.filter((s) => s === 'excluded').length,
         replacedCount: statuses.filter((s) => s === 'replaced').length,
         cannotInflectCount: statuses.filter((s) => s === 'cannot_inflect').length,
         inflectableCount: statuses.filter((s) => s === 'cannot_inflect').length,
       },
-      ignoredExcludedLemmas: [],
-      ignoredSenseOverrides: [],
+      ignoredExcludedLemmas: requested.filter((key) => !isKnown(key.lemma)),
+      ignoredSenseOverrides: requestedOverrides.filter(
+        (key) => !excludedNow.has(key.lemma) && !isUsable(key),
+      ),
       dictionaryVersion: FAKE_DICTIONARY_VERSION,
       attribution: '出典',
     },
   };
+  excludedNow = new Set();
+  overridesNow = new Map();
+  return response;
 }

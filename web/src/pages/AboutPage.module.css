@@ -1,0 +1,49 @@
+/* 流用元: oulipo-s-7@b2c3771 web/src/pages/AboutPage.module.css */
+/* 読み物のページ: 白い面に、節ごとの見出しを面の見出しの色で置く */
+.main {
+  max-width: 48rem;
+  margin: var(--space-4) auto;
+  padding: var(--space-3) var(--space-3) var(--space-4);
+  background: var(--color-panel-plain);
+}
+
+.title {
+  margin: 0 0 var(--space-2);
+  font-size: 1.8rem;
+  font-weight: normal;
+  letter-spacing: 0.05em;
+}
+
+.main section {
+  scroll-margin-top: var(--space-3);
+}
+
+.main h2 {
+  margin: var(--space-4) 0 var(--space-2);
+  padding-left: var(--space-2);
+  font-size: 1.3rem;
+  border-left: 6px solid var(--color-band);
+}
+
+.toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.toc a {
+  display: inline-block;
+  min-height: var(--touch-target);
+}
+
+.license pre {
+  max-height: 20rem;
+  overflow: auto;
+  padding: var(--space-2);
+  font-size: 0.8em;
+  white-space: pre-wrap;
+  background: var(--color-ground);
+}

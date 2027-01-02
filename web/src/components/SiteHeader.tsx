@@ -5,13 +5,13 @@ import styles from './SiteHeader.module.css';
 import { Wordmark } from './Wordmark';
 
 interface SiteHeaderProps {
-  /** 「定義」を h1 にするか(変換画面)。ほかのページはページ名を h1 にする。 */
+  /** 帯の文字(Wordmark)を h1 にするか(変換画面)。ほかのページはページ名を h1 にする。 */
   isPageHeading: boolean;
 }
 
 /**
  * 両ページに共通の見出し(プロダクト要求定義書「画面の見た目」)。
- * 暗い帯に「定義」とメニュー、その下の白地にアプリ名と一言の説明を置く。
+ * 暗い帯に「Littérature définitionnelle」とメニュー、その下の白地にアプリ名と一言の説明を置く。
  */
 export function SiteHeader({ isPageHeading }: SiteHeaderProps) {
   const Title = isPageHeading ? 'h1' : 'div';

@@ -736,7 +736,7 @@ S+7メーカー(以下「S+7」)と共通の用語(利用制限、構造化ロ�
 | 前の段の語 | 前の段の面の、置換対象の語1つ。状態ごとに下線と印を変える | `WordToken` |
 | 凡例 | 下線と印の意味の説明 | `Legend` |
 | 選んだ語の面 | [P1] 語・まとまりを選ぶと開く面。系譜、置き換えない指定、語義の選び直しを置く | `WordDetail`(系譜は `LineagePanel`、語義は `SensePicker`) |
-| 見出しの帯 | 画面の上の暗い色の帯と、「定義」の印 | `SiteHeader`、`Wordmark` |
+| 見出しの帯 | 画面の上の暗い色の帯と、「Littérature définitionnelle」の印 | `SiteHeader`、`Wordmark` |
 
 ## ステータス・状態
 

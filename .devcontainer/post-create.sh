@@ -4,6 +4,12 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
+# Claude Codeはfeatureがrootとして入れるため、vscodeから自動更新できるように持ち主を変える
+NPM_PREFIX="$(npm -g config get prefix)"
+if [ -d "$NPM_PREFIX/lib/node_modules/@anthropic-ai" ]; then
+  sudo chown -R "$(id -un):nvm" "$NPM_PREFIX/lib/node_modules/@anthropic-ai"
+fi
+
 sudo apt-get update
 sudo apt-get install -y --no-install-recommends shellcheck
 

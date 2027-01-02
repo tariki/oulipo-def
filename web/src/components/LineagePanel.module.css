@@ -1,0 +1,51 @@
+/* 流用元: oulipo-s-7@b2c3771 web/src/components/RoutePanel.module.css */
+.lineage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.heading {
+  margin: 0;
+  font-size: 1rem;
+}
+
+/* 上から順に、矢印の印でつなぐ(印は飾り。順は ol で伝わる) */
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps li + li::before {
+  /* 矢印は飾り(順は ol で伝わる)。読み上げの代わりの文字は空にする */
+  content: '↓ ' / '';
+  margin-right: var(--space-1);
+  color: var(--color-panel-plain-label);
+}
+
+.text {
+  margin-right: var(--space-1);
+}
+
+.word .text {
+  font-weight: bold;
+}
+
+.definition {
+  padding-left: var(--space-3);
+}
+
+.kind,
+.depth,
+.carried {
+  font-size: 0.9em;
+  color: var(--color-panel-plain-label);
+}
+
+.kind {
+  margin-right: var(--space-2);
+}

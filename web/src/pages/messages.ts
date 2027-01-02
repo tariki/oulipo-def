@@ -61,3 +61,18 @@ export const NO_REPLACEMENT_MESSAGE = '置き換えられる語がありませ�
 export function firstStageTooLongMessage(maxStageChars: number): string {
   return `深さ1は${maxStageChars.toLocaleString('ja-JP')}字を超えるため作っていません。文章を短くしてお試しください`;
 }
+
+/** 語義の一覧([P1: F7])を取れなかったときの文言。 */
+export function sensesErrorMessage(error: DisplayableError): string {
+  switch (error.code) {
+    case 'LEMMA_NOT_FOUND':
+      return 'この語の語義は辞書にありません';
+    case 'SERVICE_STARTING':
+      return 'サーバーの準備中です。少し待ってから、もう一度読み込んでください';
+    case 'RATE_LIMITED':
+    case 'NETWORK_ERROR':
+      return errorMessage(error);
+    default:
+      return '語義の一覧を取れませんでした。もう一度読み込んでください';
+  }
+}

@@ -4,6 +4,7 @@ import type { Page, Route } from '@playwright/test';
 import {
   FAKE_DICTIONARY_VERSION,
   type FakeTransformOptions,
+  fakeSenses,
   fakeTransform,
 } from '../../support/fakeTransform';
 
@@ -28,6 +29,8 @@ const META = {
 export interface TransformBody {
   text: string;
   depth: number;
+  excludedLemmas?: { lemma: string; pos: string }[];
+  senseOverrides?: { lemma: string; pos: string; synsetId: string }[];
 }
 
 export interface MockOptions {
@@ -84,7 +87,23 @@ export async function mockApi(page: Page, options: MockOptions = {}): Promise<Mo
     if (status !== 200) {
       return json(route, status, { error: { code: 'INTERNAL_ERROR', message: '失敗' } });
     }
-    return json(route, 200, fakeTransform(body.text, body.depth, options.transform));
+    return json(
+      route,
+      200,
+      fakeTransform(body.text, body.depth, {
+        ...options.transform,
+        excludedLemmas: body.excludedLemmas ?? [],
+        senseOverrides: body.senseOverrides ?? [],
+      }),
+    );
+  });
+  await page.route('**/api/v1/senses', (route) => {
+    const body = route.request().postDataJSON() as { lemma: string };
+    const senses = fakeSenses(body.lemma);
+    if (senses === undefined) {
+      return json(route, 404, { error: { code: 'LEMMA_NOT_FOUND', message: '辞書にありません' } });
+    }
+    return json(route, 200, senses);
   });
   await page.route('**/api/v1/events', (route) => {
     mock.events.push(route.request().postDataJSON() as Record<string, unknown>);

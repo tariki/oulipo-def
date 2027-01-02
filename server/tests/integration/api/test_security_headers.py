@@ -12,18 +12,19 @@ COMMON = {
 
 
 @pytest.mark.parametrize(
-    ("method", "path", "status"),
+    ("method", "path", "body", "status"),
     [
-        ("GET", "/api/v1/meta", 200),
-        ("GET", "/api/v1/senses?lemma=存在しない", 404),
-        ("GET", "/healthz", 200),
-        ("GET", "/readyz", 200),
+        ("GET", "/api/v1/meta", None, 200),
+        # 語義の一覧は本文で見出し語を送る(S+7は GET のクエリ)。エラーの応答にも付ける
+        ("POST", "/api/v1/senses", {"lemma": "存在しない", "pos": "n"}, 404),
+        ("GET", "/healthz", None, 200),
+        ("GET", "/readyz", None, 200),
     ],
 )
 def test_api_responses_have_security_headers_and_no_store(
-    client: TestClient, method: str, path: str, status: int
+    client: TestClient, method: str, path: str, body: object, status: int
 ) -> None:
-    response = client.request(method, path)
+    response = client.request(method, path, json=body)
 
     assert response.status_code == status
     for name, value in COMMON.items():

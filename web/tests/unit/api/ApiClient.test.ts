@@ -193,6 +193,36 @@ describe('ApiClient', () => {
   });
 });
 
+describe('ApiClient.getSenses', () => {
+  it('見出し語と品詞を本文で送り(URL に入れない)、語義の一覧を取る', async () => {
+    const body = { lemma: '猫', pos: 'n', senses: [] };
+    const fetchMock = vi.fn<(path: string, init?: RequestInit) => Promise<Response>>(() =>
+      Promise.resolve(jsonResponse(body)),
+    );
+    const client = new ApiClient(fetchMock);
+
+    await expect(client.getSenses({ lemma: '猫', pos: 'n' })).resolves.toEqual(body);
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/senses',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ lemma: '猫', pos: 'n' }) }),
+    );
+  });
+
+  it('辞書に無い見出し語は LEMMA_NOT_FOUND、形の違う応答は UNEXPECTED_RESPONSE', async () => {
+    const notFound = new ApiClient(() =>
+      Promise.resolve(jsonResponse({ error: { code: 'LEMMA_NOT_FOUND', message: '無い' } }, 404)),
+    );
+    const broken = new ApiClient(() => Promise.resolve(jsonResponse({ lemma: '猫' })));
+
+    expect((await catchError(notFound.getSenses({ lemma: '猫', pos: 'n' }))).code).toBe(
+      'LEMMA_NOT_FOUND',
+    );
+    expect((await catchError(broken.getSenses({ lemma: '猫', pos: 'n' }))).code).toBe(
+      'UNEXPECTED_RESPONSE',
+    );
+  });
+});
+
 describe('ApiError.from', () => {
   it('ApiError はそのまま、それ以外は UNEXPECTED_RESPONSE にする', () => {
     const original = new ApiError('NETWORK_ERROR');

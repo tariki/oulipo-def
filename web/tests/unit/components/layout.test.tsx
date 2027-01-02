@@ -8,10 +8,13 @@ import { SiteHeader } from '../../../src/components/SiteHeader';
 import { Wordmark } from '../../../src/components/Wordmark';
 
 describe('Wordmark', () => {
-  it('「定義」の絵は「定義文学メーカー」と読み上げる', () => {
+  it('「Littérature définitionnelle」の絵は「定義文学メーカー」と読み上げる', () => {
     render(<Wordmark />);
 
-    expect(screen.getByRole('img', { name: '定義文学メーカー' })).toHaveTextContent('定義');
+    // 2行を別の text 要素に置くため、文字はつながって見える
+    expect(screen.getByRole('img', { name: '定義文学メーカー' })).toHaveTextContent(
+      'Littératuredéfinitionnelle',
+    );
   });
 });
 
@@ -24,14 +27,14 @@ describe('SiteHeader', () => {
     );
   }
 
-  it('変換画面では「定義」が h1「定義文学メーカー」で、変換画面へのリンクになる', () => {
+  it('変換画面では帯の文字が h1「定義文学メーカー」で、変換画面へのリンクになる', () => {
     renderAt('/');
 
     const heading = screen.getByRole('heading', { level: 1, name: '定義文学メーカー' });
     expect(within(heading).getByRole('link')).toHaveAttribute('href', '/');
   });
 
-  it('ほかのページでは「定義」を見出しにしない(ページ名を h1 にするため)', () => {
+  it('ほかのページでは帯の文字を見出しにしない(ページ名を h1 にするため)', () => {
     renderAt('/about');
 
     expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();

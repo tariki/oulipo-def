@@ -57,6 +57,11 @@ function appearanceOf(segment: WordSegment): Appearance {
   }
 }
 
+/** 語の状態の説明(ツールチップと、選んだ語の面で使う。辞書に無い語などは空)。 */
+export function statusDescriptionOf(segment: WordSegment): string {
+  return appearanceOf(segment).description;
+}
+
 /**
  * 前の段の語1つ(F4)。色に加えて下線の種類と印で状態を示す(機能設計書「語の表示」)。
  * 辞書に無い語以外はボタンにし、ホバー・フォーカス・タップで状態の説明を出す(StageCompareView)。

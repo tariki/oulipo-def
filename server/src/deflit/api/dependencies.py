@@ -12,6 +12,8 @@ from fastapi import Request
 from deflit.api.middleware.rate_limiter import RateLimiter
 from deflit.domain.errors import RateLimitedError
 from deflit.services.meta_service import MetaService
+from deflit.services.request_resolver import RequestResolver
+from deflit.services.sense_service import SenseService
 from deflit.services.transform_service import TransformService
 
 
@@ -21,6 +23,8 @@ class Services:
 
     transform: TransformService
     meta: MetaService
+    resolver: RequestResolver
+    senses: SenseService
 
 
 def get_services(request: Request) -> Services:

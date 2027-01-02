@@ -174,7 +174,7 @@ server/src/deflit/
 
 #### composition.py
 
-**役割**: 変換処理の部品を組み立てる関数(`build_transform_service(dictionary_path)` など)。`app.py`、辞書ビルダーの品質の報告、`tools/analysis/` の計測スクリプトが同じ組み立てを使い、同時実行数や辞書のバージョンの渡し方がずれないようにする(このアプリで追加。S+7は `app.py` と品質の報告で別に組み立てていた)
+**役割**: 変換処理の部品を組み立てる関数(`build_transform_service(dictionary_path)`。Web API 用には、変換用辞書を1回だけ読み込んで変換処理と `RequestResolver` を作る `build_app_services`)。`app.py`、辞書ビルダーの品質の報告、`tools/analysis/` の計測スクリプトが同じ組み立てを使い、同時実行数や辞書のバージョンの渡し方がずれないようにする(このアプリで追加。S+7は `app.py` と品質の報告で別に組み立てていた)
 
 **依存関係**: `services/`、`repositories/`、`adapters/`(`sudachi_tokenizer.py` を含む)、`domain/`。`api/`・`config.py` には依存しない(パスなどは引数で受け取る)
 
@@ -394,7 +394,7 @@ S+7と同じものを置き、中で使う名前(パッケージ名、辞書の�
 | `generate-api-types.sh` | `export-openapi.py` の出力から、openapi-typescript で `web/src/api/generated/schema.d.ts` を作る |
 | `generate-licenses.sh` | Python(実行時の依存関係のみ)とnpm(画面に含まれる依存関係のみ)のライセンス一覧と、各パッケージのライセンスファイル(LICENSE・NOTICEなど)の全文を `licenses/generated/` に作る。中で `list-python-licenses.py`(`importlib.metadata`)と `list-npm-licenses.mjs`(`npm ls` と各パッケージの `package.json`)を使う |
 | `dev.sh` | 開発時にサーバー(Uvicorn)と画面(Viteの開発サーバー)を同時に起動する |
-| `check-deployment.sh` | デプロイした版をURLだけで確かめる。辞書の読み込み後の変換とスナップショットとの一致、画面のCSP、`X-Forwarded-For` の先頭を偽装しても利用制限を回避できないこと |
+| `check-deployment.sh` | デプロイした版をURLだけで確かめる。辞書の読み込み後の変換とスナップショットとの一致、語義の一覧、画面のCSP、`X-Forwarded-For` の先頭を偽装しても利用制限を回避できないこと |
 | `smoke-test-image.sh` | Dockerのイメージを起動し、`PORT` での待ち受け、辞書の読み込み後の変換、画面のCSP、root以外での実行、要らないもの(`wnjpn.db`・Node.js・辞書ビルダー・uv)が無いこと、1GB以下を確かめる(`docker.yml` と、Dockerのあるホスト側で使う) |
 | `check.sh` | リント、整形の確認、型チェック、依存の向きの検査、ユニット・統合テストとカバレッジ、画面のビルド、ShellCheckをまとめて実行する(内容は開発ガイドライン「手元で確かめることとCI」) |
 
@@ -467,13 +467,14 @@ architecture.mdのマルチステージビルドに対応する(S+7と同じ構�
 ```
 docs/
 ├── ideas/                     # 壁打ちと計測のメモ(initial-requirements.md)
+├── images/                    # README の画像(screenshot.png: 変換画面。S+7と同じ)
 ├── product-requirements.md
 ├── functional-design.md
 ├── architecture.md
 ├── repository-structure.md
 ├── development-guidelines.md
 ├── glossary.md
-└── deploy.md                  # デプロイ手順書(最初の公開の作業で作る)
+└── deploy.md                  # デプロイ手順書(Cloud Runへの手作業のデプロイ。費用の上限とログの保持期間の設定を含む)
 ```
 
 ## S+7からの流用
@@ -491,7 +492,7 @@ architecture.md「S+7のコードの流用」の方式(基準のコミット `b2
 | `s7/api/error_handlers.py`、`s7/api/schemas/errors.py`、`s7/domain/errors.py` | 同じ名前 | 変えて使う | エラーコード(`INVALID_DEPTH` を加え、`INVALID_MODE`・`INVALID_N` を除く)と `DomainError` の派生 |
 | `s7/api/routers/events.py`、`s7/api/schemas/events.py` | 同じ名前 | 変えて使う | イベントの項目(`stage_view`、`depth`、`reachedDepth`、`inflectableCount` など) |
 | `s7/api/routers/meta.py`、`s7/api/schemas/meta.py` | 同じ名前 | 変えて使う | `limits` の項目 |
-| `s7/api/routers/docs.py`、`s7/api/openapi_description.py` | 同じ名前 | 変えて使う | 見出しの帯の文字(「定義」)、全体の説明(段と `origin`・`carriedFrom`、打ち切り、生成した文字数の枠) |
+| `s7/api/routers/docs.py`、`s7/api/openapi_description.py` | 同じ名前 | 変えて使う | 見出しの帯の文字(「Littérature définitionnelle」)、全体の説明(段と `origin`・`carriedFrom`、打ち切り、生成した文字数の枠) |
 | `s7/api/routers/transform.py`・`senses.py`、`s7/api/schemas/transform.py`・`senses.py`、`s7/api/dependencies.py` | 同じ名前 | 変えて使う | 機能設計書の型。語義の一覧は `POST`。依存関数は生成した文字数の枠 |
 | `s7/app.py`、`s7/config.py` | 同じ名前 | 変えて使う | 部品の組み立てを `composition.py` に切り出す。環境変数の接頭辞 |
 | `s7/adapters/sudachi_tokenizer.py`、`s7/domain/text.py` | 同じ名前 | 変えて使う | 活用型・活用形・正規化表記を返す |
